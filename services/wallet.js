@@ -1,0 +1,146 @@
+// tappay/services/wallet.js
+import { api } from "./api";
+import { meApi } from "./auth";
+
+/**
+ * Get current wallet balance
+ * returns: { balance: number }
+ */
+export async function getWalletBalance() {
+  const res = await api.get("/api/wallet/balance");
+  return res.data; // { balance }
+}
+
+/**
+ * ADD CASH (fund wallet)
+ * body: { amount:number, note?:string }
+ * returns: { message, newBalance? }
+ */
+export async function fundWallet({ amount, note }) {
+  const res = await api.post("/api/wallet/fund", { amount, note });
+  return res.data;
+}
+
+/**
+ * (Optional) Cash out helper if you want it here too.
+ * export async function withdraw({ amount, pin, note }) {
+ *   const res = await api.post("/api/wallet/withdraw", { amount, pin, note });
+ *   return res.data;
+ * }
+ */
+
+/**
+ * Normalize a single transaction relative to the current user id.
+ */
+function normalizeTx(tx, myId) {
+  const rawType = String(
+    tx.transactionType ??
+      tx.txnType ??
+      tx.flow ??
+      tx.direction ??
+      tx.kind ??
+      tx.type ??
+      ""
+  ).toLowerCase();
+
+  const status = String(tx.status ?? "success");
+
+  const fromId =
+    tx.fromUserId ??
+    tx.from_id ??
+    tx.from ??
+    tx.senderId ??
+    tx.sourceUserId ??
+    tx.debitedBy ??
+    null;
+
+  const toId =
+    tx.toUserId ??
+    tx.to_id ??
+    tx.to ??
+    tx.receiverId ??
+    tx.targetUserId ??
+    tx.creditedTo ??
+    null;
+
+  const desc = String(
+    tx.description ?? tx.title ?? tx.note ?? tx.counterparty ?? ""
+  ).toLowerCase();
+
+  const baseAmount =
+    Math.abs(
+      Number(tx.amount ?? tx.value ?? tx.total ?? tx.amountNaira ?? 0)
+    ) || 0;
+
+  const looksCashOut =
+    /cash\s*out|withdraw|debit|bank\s*withdraw|atm/i.test(desc) ||
+    /cash\s*out|withdraw|debit|bank\s*withdraw|atm/i.test(rawType);
+
+  const looksIncoming =
+    /transfer\s*from|received\s*from|funded|deposit|credit/i.test(desc) ||
+    /credit|received|inbound|deposit|fund/i.test(rawType);
+
+  let direction = "received";
+  if (fromId != null && String(fromId) === String(myId)) direction = "sent";
+  else if (toId != null && String(toId) === String(myId))
+    direction = "received";
+  else if (looksCashOut) direction = "sent";
+  else if (looksIncoming) direction = "received";
+  else if (/debit|sent|outbound|payout|pay/i.test(rawType)) direction = "sent";
+  else if (/credit|received|inbound|deposit|fund/i.test(rawType))
+    direction = "received";
+
+  const failed = status.toLowerCase() === "failed";
+  const amountSigned = failed
+    ? 0
+    : direction === "sent"
+    ? -baseAmount
+    : baseAmount;
+
+  // Friendly name for “fund”
+  const isFund =
+    rawType === "fund" ||
+    /manual wallet funding|fund(ed)?/i.test(String(tx.description || ""));
+  const niceName =
+    tx.counterpartyName ??
+    tx.name ??
+    tx.toName ??
+    tx.fromName ??
+    (isFund
+      ? "You added cash"
+      : direction === "sent"
+      ? "You sent money"
+      : "You received money");
+
+  return {
+    id:
+      tx.id ??
+      tx._id ??
+      tx.reference ??
+      `${tx.createdAt ?? tx.date}-${baseAmount}`,
+    createdAt: tx.createdAt ?? tx.date ?? new Date().toISOString(),
+    name: niceName,
+    subtitle:
+      tx.note ??
+      tx.description ??
+      `${direction === "sent" ? "Sent" : "Received"} · ${new Date(
+        tx.createdAt ?? tx.date ?? Date.now()
+      ).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`,
+    status,
+    direction, // "sent" | "received"
+    amount: baseAmount,
+    amountSigned,
+    raw: tx,
+  };
+}
+
+/**
+ * Fetch history and map each tx with direction & signed amount.
+ * returns: Array<NormalizedTx>
+ */
+export async function getHistoryNormalized(page = 1) {
+  const me = await meApi(); // { id, ... }
+  const res = await api.get(`/api/wallet/history?page=${page}`);
+  const list = res.data?.transactions ?? res.data ?? [];
+  return list.map((tx) => normalizeTx(tx, me.id));
+}

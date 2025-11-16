@@ -48,3 +48,33 @@ Join our community of developers creating universal apps.
 
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+
+# TapPay Branding Guide (Cash App Inspired)
+
+## Colors
+
+Primary Green: #00C853  
+Accent Green: #66FFA6  
+Background: #0A0A0A  
+Card Background: #1C1C1E  
+Text Primary: #FFFFFF  
+Text Secondary: #A0A0A0  
+Error: #E53935
+
+## Font
+
+Poppins – Regular (400), SemiBold (600), Bold (700)
+
+## Logo
+
+File: /assets/logo/logo.png
+Style: White "TapPay" text or 'T' icon on green background
+
+## Week 2 Status (UI & Navigation)
+
+- ✅ Auth flow (Splash → Login/Signup → Tabs)
+- ✅ Tabs: Money · Activity · Notifications · Profile
+- ✅ Activity detail modal
+- ✅ Loading / Empty / Error states (mock)
+- ✅ Dark theme + TapPay green
+- ✅ Tested on device (Expo Go)
