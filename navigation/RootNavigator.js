@@ -13,6 +13,11 @@ import LinkedBanksScreen from "../screens/LinkedBanksScreen";
 import SecurityScreen from "../screens/SecurityScreen";
 import LimitsScreen from "../screens/LimitsScreen"; // ⬅️ NEW
 import AddBankScreen from "../screens/AddBankScreen";
+import NotificationsScreen from "../screens/NotificationScreen";
+import AppearanceScreen from "../screens/AppearanceScreen";
+import HelpSupportScreen from "../screens/HelpSupportScreen";
+import AboutScreen from "../screens/AboutScreen";
+import YourDevicesScreen from "../screens/YourDevicesScreen"; // ⬅️ ADD THIS
 
 const Stack = createNativeStackNavigator();
 
@@ -75,6 +80,33 @@ export default function RootNavigator() {
         name="Limits"
         component={LimitsScreen}
         options={{ headerShown: true, title: "Limits" }}
+      />
+      <Stack.Screen
+        name="Notifications"
+        component={NotificationsScreen}
+        options={{ headerShown: true, title: "Notifications" }}
+      />
+      <Stack.Screen
+        name="Appearance"
+        component={AppearanceScreen}
+        options={{ headerShown: true, title: "Appearance" }}
+      />
+
+      <Stack.Screen
+        name="HelpSupport"
+        component={HelpSupportScreen}
+        options={{ headerShown: true, title: "Help & Support" }}
+      />
+
+      <Stack.Screen
+        name="About"
+        component={AboutScreen}
+        options={{ headerShown: true, title: "About TapPay" }}
+      />
+      <Stack.Screen
+        name="YourDevices"
+        component={YourDevicesScreen}
+        options={{ headerShown: true, title: "Your Devices" }}
       />
     </Stack.Navigator>
   );

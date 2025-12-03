@@ -1,13 +1,6 @@
-// screens/ProfileScreen.js
+// tappay/screens/ProfileScreen.js
 import React from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Alert,
-  Image,
-} from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, Image } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { clearToken } from "../services/auth";
 
@@ -15,7 +8,6 @@ export default function ProfileScreen() {
   const navigation = useNavigation();
 
   const goManagePin = () => {
-    // If Profile is inside a Tab, navigate on the parent (root) stack
     (navigation.getParent() ?? navigation).navigate("PinManagement");
   };
 
@@ -23,32 +15,59 @@ export default function ProfileScreen() {
     try {
       await clearToken();
     } catch {}
-    // Reset the *root* navigator back to Auth
     const nav = navigation.getParent() ?? navigation;
     nav.reset({ index: 0, routes: [{ name: "Auth" }] });
   };
 
   const onPress = (label) => {
-    if (label === "Edit Profile") {
-      navigation.navigate("ProfileDetails");
-      return;
+    switch (label) {
+      case "Personal Info":
+        navigation.navigate("ProfileDetails");
+        return;
+      case "Linked Banks":
+        navigation.navigate("LinkedBanks");
+        return;
+      case "Limits":
+        navigation.navigate("Limits");
+        return;
+      case "Security (PIN)":
+        navigation.navigate("Security");
+        return;
+      case "Notifications":
+        navigation.navigate("Notifications");
+        return;
+      case "Appearance":
+        navigation.navigate("Appearance");
+        return;
+      case "Help & Support":
+        (navigation.getParent() ?? navigation).navigate("HelpSupport");
+        return;
+      case "Devices":
+        (navigation.getParent() ?? navigation).navigate("YourDevices");
+        return;
+      case "About":
+        (navigation.getParent() ?? navigation).navigate("About");
+        return;
+      case "Logout":
+        logout();
+        return;
+      default:
+        return;
     }
-    if (label === "Security (PIN)") {
-      navigation.navigate("Security");
-      return;
-    }
-    if (label === "Linked Banks") {
-      navigation.navigate("LinkedBanks");
-      return;
-    }
-    if (label === "Security (PIN)") return goManagePin();
-    if (label === "Limits") {
-      navigation.navigate("Limits"); // ⬅️ Our new screen
-      return;
-    }
-    if (label === "Logout") return logout();
-    Alert.alert(label, `${label} pressed`);
   };
+
+  const rows = [
+    "Personal Info",
+    "Linked Banks",
+    "Limits",
+    "Security (PIN)",
+    "Notifications",
+    "Appearance",
+    "Help & Support",
+    "About",
+    "Devices",
+    "Logout",
+  ];
 
   return (
     <View style={styles.container}>
@@ -66,15 +85,7 @@ export default function ProfileScreen() {
       </View>
 
       {/* Rows */}
-      {[
-        "Edit Profile",
-        "Linked Banks",
-        "Limits",
-        "Security (PIN)",
-        "Help & Support",
-        "About",
-        "Logout",
-      ].map((label) => (
+      {rows.map((label) => (
         <TouchableOpacity
           key={label}
           style={styles.row}
@@ -84,7 +95,7 @@ export default function ProfileScreen() {
         </TouchableOpacity>
       ))}
 
-      {/* Optional dedicated Manage PIN button (kept if you want it visible) */}
+      {/* Dedicated Manage PIN button */}
       <TouchableOpacity
         style={styles.pinBtn}
         onPress={goManagePin}
@@ -109,7 +120,6 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   rowText: { color: "#FFFFFF", fontSize: 14, fontWeight: "600" },
-
   pinBtn: {
     backgroundColor: "#1C1D20",
     padding: 14,

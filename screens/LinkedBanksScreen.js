@@ -85,10 +85,6 @@ export default function LinkedBanksScreen() {
     }
   };
 
-  const onAddBank = () => {
-    //   navigation.navigate("AddBank");
-  };
-
   const renderBank = (bank) => {
     // 🔽 FIXES THE `undefined` ISSUE
     const hasName = !!bank.accountName;
