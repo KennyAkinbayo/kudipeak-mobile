@@ -1,80 +1,106 @@
-# Welcome to your Expo app 👋
+# 🟢 TapPay Mobile App (React Native)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A cross-platform mobile client for the **TapPay Fintech Wallet Platform**, built with **React Native**, **Expo**, **React Navigation**, **Axios**, and a clean modular architecture.  
+Designed for fast, secure wallet operations including transfers, requests, linked banks, and user profiles.
 
-## Get started
+This app connects directly to the TapPay Backend API and shares UI patterns with the TapPay Web client.
 
-1. Install dependencies
+---
 
-   ```bash
-   npm install
-   ```
+## 🚀 Features
 
-2. Start the app
+### 🔐 Authentication & User Session
 
-   ```bash
-   npx expo start
-   ```
+- Login & logout flow
+- JWT-based authentication via Axios
+- Auto-redirect for authenticated users
+- Protected screens
+- PIN-based security for sensitive actions
 
-In the output, you'll find options to open the app in a
+### 🏦 Wallet & Money Features
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+- View wallet balance
+- Send money
+- Request money
+- Transaction history (filtered)
+- Recent recipients handling
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+### 📱 UI & Navigation
 
-## Get a fresh project
+- Modern mobile UI with React Native
+- Smooth transitions via React Navigation
+- Menu screens:
+  - Profile
+  - Linked Banks
+  - Settings
+  - Notifications
+  - Devices
+  - Appearance
+  - Support / Help
 
-When you're ready, run:
+### 👤 Profile & Security
 
-```bash
-npm run reset-project
+- Update user information
+- View & edit cashtag handle
+- Linked Devices screen
+- Notification preferences
+- Appearance / Light/Dark mode toggle (UI ready)
+
+### 💳 Linked Banks
+
+- Linked bank accounts screen
+- Cash-out / funding UI placeholders
+- Ready for Paystack/Flutterwave integration
+
+---
+
+## 🏗️ Tech Stack
+
+| Area        | Technology                                    |
+| ----------- | --------------------------------------------- |
+| Framework   | React Native                                  |
+| Navigation  | React Navigation                              |
+| HTTP Client | Axios                                         |
+| Animations  | React Native Reanimated / default transitions |
+| Icons       | Ionicons / React Native Vector Icons          |
+| API Layer   | Modular API services                          |
+| State       | Local state + hooks                           |
+| Platform    | Android / iOS                                 |
+
+---
+
+## 📁 Project Structure
+
+```text
+tappay/
+│
+├── App.js                            # App root
+├── navigation/
+│   └── RootNavigator.js              # Main app navigation
+│
+├── screens/
+│   ├── DashboardScreen.js
+│   ├── LoginScreen.js
+│   ├── RegisterScreen.js
+│   ├── ProfileScreen.js
+│   ├── LinkedBanksScreen.js
+│   ├── TransactionHistoryScreen.js
+│   ├── SendMoneyScreen.js
+│   ├── RequestMoneyScreen.js
+│   ├── SettingsScreen.js
+│   ├── AppearanceScreen.js
+│   ├── AboutScreen.js
+│   ├── HelpSupportScreen.js
+│   ├── NotificationScreen.js
+│   ├── YourDevicesScreen.js
+│   └── ...
+│
+├── services/
+│   └── notifications.js              # Notification handlers
+│
+├── theme/                            # Theme + style configuration
+│
+├── assets/                           # Images / fonts
+├── .env.example                      # Environment variable template
+└── README.md
 ```
-
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
-
-# TapPay Branding Guide (Cash App Inspired)
-
-## Colors
-
-Primary Green: #00C853  
-Accent Green: #66FFA6  
-Background: #0A0A0A  
-Card Background: #1C1C1E  
-Text Primary: #FFFFFF  
-Text Secondary: #A0A0A0  
-Error: #E53935
-
-## Font
-
-Poppins – Regular (400), SemiBold (600), Bold (700)
-
-## Logo
-
-File: /assets/logo/logo.png
-Style: White "TapPay" text or 'T' icon on green background
-
-## Week 2 Status (UI & Navigation)
-
-- ✅ Auth flow (Splash → Login/Signup → Tabs)
-- ✅ Tabs: Money · Activity · Notifications · Profile
-- ✅ Activity detail modal
-- ✅ Loading / Empty / Error states (mock)
-- ✅ Dark theme + TapPay green
-- ✅ Tested on device (Expo Go)
