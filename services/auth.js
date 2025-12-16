@@ -30,7 +30,7 @@ export async function loginApi({ email, password }) {
 }
 
 export async function meApi() {
-  const res = await api.get("/api/auth/me");
+  const res = await api.get("/api/user/me");
   return res.data;
 }
 

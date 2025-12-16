@@ -1,104 +1,93 @@
 // tappay/theme/themeContext.js
-import React, { createContext, useContext, useEffect, useState } from "react";
-import { useColorScheme } from "react-native";
-import * as SecureStore from "expo-secure-store";
+import React, {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  useEffect,
+} from "react";
+import { Appearance } from "react-native";
 
-const THEME_KEY = "tappay_theme_prefs";
-
-// Possible values:
-// themeMode: "dark" | "light" | "system"
-// accent: "green" | "blue" | "purple"
 const ThemeContext = createContext(null);
 
-export function ThemeProvider({ children }) {
-  const systemScheme = useColorScheme(); // "light" | "dark" | null
+const ACCENT_COLORS = {
+  green: "#00FF7F",
+  blue: "#3B82F6",
+  purple: "#A855F7",
+};
 
-  const [themeMode, setThemeMode] = useState("dark");
-  const [accent, setAccent] = useState("green");
-  const [ready, setReady] = useState(false);
+function buildColors(mode, accentKey) {
+  const accent = ACCENT_COLORS[accentKey] || ACCENT_COLORS.green;
 
-  // Load saved prefs
-  useEffect(() => {
-    (async () => {
-      try {
-        const raw = await SecureStore.getItemAsync(THEME_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed.themeMode) setThemeMode(parsed.themeMode);
-          if (parsed.accent) setAccent(parsed.accent);
-        }
-      } catch (e) {
-        console.log("Theme load error:", e?.message || e);
-      } finally {
-        setReady(true);
-      }
-    })();
-  }, []);
-
-  // Save when changed
-  useEffect(() => {
-    if (!ready) return;
-    (async () => {
-      try {
-        await SecureStore.setItemAsync(
-          THEME_KEY,
-          JSON.stringify({ themeMode, accent })
-        );
-      } catch (e) {
-        console.log("Theme save error:", e?.message || e);
-      }
-    })();
-  }, [themeMode, accent, ready]);
-
-  // Resolve effective mode
-  const resolvedMode =
-    themeMode === "system"
-      ? systemScheme === "light"
-        ? "light"
-        : "dark"
-      : themeMode;
-
-  // Base colors
-  const base =
-    resolvedMode === "light"
-      ? {
-          background: "#F4F4F5",
-          card: "#FFFFFF",
-          textPrimary: "#111827",
-          textSecondary: "#6B7280",
-          border: "#E5E7EB",
-        }
-      : {
-          background: "#0B0B0C",
-          card: "#121315",
-          textPrimary: "#FFFFFF",
-          textSecondary: "#9AA0A6",
-          border: "#26282C",
-        };
-
-  // Accent colors
-  const accentMap = {
-    green: "#00FF7F",
-    blue: "#3B82F6",
-    purple: "#9B5DE5",
-  };
-
-  const accentColor = accentMap[accent] || accentMap.green;
-
-  const value = {
-    themeMode,
-    setThemeMode,
-    accent,
-    setAccent,
-    // resolved colors
-    colors: {
-      ...base,
-      accent: accentColor,
+  if (mode === "light") {
+    return {
+      mode,
+      accent,
+      background: "#FFFFFF",
+      card: "#F3F4F6",
+      cardBorder: "#E5E7EB",
+      text: "#111827",
+      mutedText: "#6B7280",
+      primaryTextOnAccent: "#111827",
+      inputBackground: "#F9FAFB",
+      inputBorder: "#D1D5DB",
       danger: "#EF4444",
-    },
-  };
+    };
+  }
 
-  // While loading theme from storage, just render children (defaults = dark)
+  // dark mode (default)
+  return {
+    mode: "dark",
+    accent,
+    background: "#0B0B0C",
+    card: "#121315",
+    cardBorder: "#26282C",
+    text: "#FFFFFF",
+    mutedText: "#9AA0A6",
+    primaryTextOnAccent: "#000000",
+    inputBackground: "#1A1B1E",
+    inputBorder: "#26282C",
+    danger: "#F97373",
+  };
+}
+
+export function ThemeProvider({ children }) {
+  const systemScheme = Appearance.getColorScheme();
+  const defaultMode = systemScheme === "light" ? "light" : "dark";
+
+  const [mode, setMode] = useState(defaultMode); // 'dark' | 'light' | 'system' (we map system to dark/light)
+  const [accent, setAccent] = useState("green"); // 'green' | 'blue' | 'purple'
+
+  // if user chooses "system", follow device scheme
+  const effectiveMode = mode === "system" ? defaultMode : mode;
+
+  const colors = useMemo(
+    () => buildColors(effectiveMode, accent),
+    [effectiveMode, accent]
+  );
+
+  // optional: listen for system theme changes when mode === 'system'
+  useEffect(() => {
+    if (mode !== "system") return;
+
+    const sub = Appearance.addChangeListener(({ colorScheme }) => {
+      // this triggers a re-render because defaultMode changes
+    });
+
+    return () => sub && sub.remove && sub.remove();
+  }, [mode]);
+
+  const value = useMemo(
+    () => ({
+      mode, // 'dark' | 'light' | 'system'
+      accent, // 'green' | 'blue' | 'purple'
+      colors, // palette object used by screens
+      setMode, // update theme mode
+      setAccent, // update accent color
+    }),
+    [mode, accent, colors]
+  );
+
   return (
     <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
   );

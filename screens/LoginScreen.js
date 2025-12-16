@@ -1,3 +1,4 @@
+// tappay/screens/LoginScreen.js
 import React, { useState } from "react";
 import {
   View,
@@ -5,114 +6,163 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
   ActivityIndicator,
+  Alert,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { loginApi, saveToken } from "../services/auth";
 
 export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [err, setErr] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
-  const onSignIn = async () => {
-    setErr("");
+  async function handleLogin() {
     if (!email || !password) {
-      setErr("Email and password are required.");
+      Alert.alert("Missing Fields", "Please enter your email and password.");
       return;
     }
+
     try {
       setLoading(true);
       const data = await loginApi({ email, password });
-      const token = data?.token;
-      if (!token) throw new Error("No token returned from server");
-      await saveToken(token);
+      await saveToken(data?.token);
       navigation.replace("MainTabs");
     } catch (e) {
-      console.log("Login error details:", e.message, e.code, e.config?.baseURL);
-
-      setErr(e?.response?.data?.message || e.message || "Login failed");
+      console.log("Login error:", e);
+      Alert.alert("Error", e?.message || "Unable to login.");
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Sign in to TapPay</Text>
-
-      <TextInput
-        placeholder="Email"
-        placeholderTextColor="#A0A0A0"
-        style={styles.input}
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        keyboardType="email-address"
-      />
-
-      <TextInput
-        placeholder="Password"
-        placeholderTextColor="#A0A0A0"
-        style={styles.input}
-        secureTextEntry
-        value={password}
-        onChangeText={setPassword}
-      />
-
-      {!!err && <Text style={styles.error}>{err}</Text>}
-
-      <TouchableOpacity
-        style={styles.button}
-        onPress={onSignIn}
-        activeOpacity={0.7}
-        disabled={loading}
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      style={{ flex: 1 }}
+    >
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.centeredContent}
+        keyboardShouldPersistTaps="handled"
       >
-        {loading ? (
-          <ActivityIndicator color="#fff" />
-        ) : (
-          <Text style={styles.buttonText}>Sign In</Text>
-        )}
-      </TouchableOpacity>
+        <View style={{ width: "100%" }}>
+          <Text style={styles.title}>Sign in to TapPay</Text>
 
-      <Text style={styles.link} onPress={() => navigation.navigate("Signup")}>
-        Don’t have an account? Sign Up
-      </Text>
-    </View>
+          <TextInput
+            placeholder="Email"
+            placeholderTextColor="#A0A0A0"
+            style={styles.input}
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+          />
+
+          {/* Password */}
+          <View style={styles.passwordContainer}>
+            <TextInput
+              placeholder="Password"
+              placeholderTextColor="#A0A0A0"
+              style={[styles.input, { paddingRight: 40 }]}
+              secureTextEntry={!showPassword}
+              value={password}
+              onChangeText={setPassword}
+            />
+
+            <TouchableOpacity
+              style={styles.eyeButton}
+              onPress={() => setShowPassword((p) => !p)}
+            >
+              <Ionicons
+                name={showPassword ? "eye-outline" : "eye-off-outline"}
+                size={20}
+                color="#A0A0A0"
+              />
+            </TouchableOpacity>
+          </View>
+
+          <TouchableOpacity
+            style={styles.button}
+            onPress={handleLogin}
+            disabled={loading}
+          >
+            {loading ? (
+              <ActivityIndicator color="#000" />
+            ) : (
+              <Text style={styles.buttonText}>Sign In</Text>
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity onPress={() => navigation.replace("Signup")}>
+            <Text style={styles.link}>Don’t have an account? Sign Up</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#0A0A0A",
-    justifyContent: "center",
-    paddingHorizontal: 24,
+    backgroundColor: "#0B0B0C",
   },
+
+  // 👇 THIS keeps the whole form perfectly centered again
+  centeredContent: {
+    flexGrow: 1,
+    justifyContent: "center",
+    padding: 20,
+  },
+
   title: {
     color: "#FFFFFF",
-    fontSize: 24,
-    marginBottom: 24,
+    fontSize: 22,
+    fontWeight: "bold",
     textAlign: "center",
+    marginBottom: 20,
   },
   input: {
-    backgroundColor: "#1C1C1E",
-    color: "#FFFFFF",
-    borderRadius: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    marginBottom: 12,
+    backgroundColor: "#121315",
+    padding: 14,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#2A2A2A",
+    borderColor: "#2A2D31",
+    marginBottom: 12,
+    color: "#fff",
   },
   button: {
-    backgroundColor: "#00C853",
+    backgroundColor: "#00FF7F",
     paddingVertical: 14,
-    borderRadius: 8,
-    marginTop: 8,
-    alignItems: "center",
+    borderRadius: 12,
+    marginTop: 10,
   },
-  buttonText: { color: "#FFFFFF", fontSize: 16, fontWeight: "bold" },
-  link: { color: "#66FFA6", textAlign: "center", marginTop: 16 },
-  error: { color: "#E53935", marginBottom: 8, textAlign: "center" },
+  buttonText: {
+    color: "#000",
+    textAlign: "center",
+    fontSize: 16,
+    fontWeight: "bold",
+  },
+  link: {
+    color: "#00FF7F",
+    textAlign: "center",
+    marginTop: 16,
+    fontSize: 14,
+  },
+
+  passwordContainer: {
+    position: "relative",
+    marginBottom: 12,
+  },
+  eyeButton: {
+    position: "absolute",
+    right: 16,
+    top: 0,
+    bottom: 0,
+    justifyContent: "center",
+  },
 });

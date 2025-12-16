@@ -18,6 +18,7 @@ import AppearanceScreen from "../screens/AppearanceScreen";
 import HelpSupportScreen from "../screens/HelpSupportScreen";
 import AboutScreen from "../screens/AboutScreen";
 import YourDevicesScreen from "../screens/YourDevicesScreen"; // ⬅️ ADD THIS
+import TransactionDetailScreen from "../screens/TransactionDetailScreen";
 
 const Stack = createNativeStackNavigator();
 
@@ -107,6 +108,12 @@ export default function RootNavigator() {
         name="YourDevices"
         component={YourDevicesScreen}
         options={{ headerShown: true, title: "Your Devices" }}
+      />
+
+      <Stack.Screen
+        name="TransactionDetail"
+        component={TransactionDetailScreen}
+        options={{ headerShown: false }}
       />
     </Stack.Navigator>
   );

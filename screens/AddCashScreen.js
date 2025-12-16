@@ -1,7 +1,5 @@
 import React, { useState } from "react";
 import {
-  SafeAreaView,
-  View,
   Text,
   TextInput,
   TouchableOpacity,
@@ -12,6 +10,7 @@ import {
   Platform,
   ScrollView,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { fundWallet } from "../services/wallet";
 
 export default function AddCashScreen({ navigation }) {

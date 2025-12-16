@@ -1,34 +1,30 @@
 // screens/MoneyScreen.js
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import {
   SafeAreaView,
   View,
   Text,
   StyleSheet,
-  ActivityIndicator,
-  RefreshControl,
   ScrollView,
+  RefreshControl,
+  ActivityIndicator,
   TouchableOpacity,
   Image,
-  StatusBar,
-  Platform,
 } from "react-native";
-import { useFocusEffect, useNavigation } from "@react-navigation/native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { getWalletBalance } from "../services/wallet";
 import { meApi } from "../services/auth";
 
 export default function MoneyScreen() {
   const navigation = useNavigation();
-  const insets = useSafeAreaInsets();
 
-  const [greetingName, setGreetingName] = useState("Kehinde");
   const [balance, setBalance] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [greetingName, setGreetingName] = useState("");
+  const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
-  // --- fetch profile (for greeting) ---
+  // --- load me (for greeting/avatar) ---
   const loadMe = useCallback(async () => {
     try {
       const me = await meApi();
@@ -43,11 +39,12 @@ export default function MoneyScreen() {
     }
   }, []);
 
-  // --- fetch balance ---
+  // --- load balance ---
   const loadBalance = useCallback(async () => {
     try {
       setError("");
-      const data = await getWalletBalance(); // expects { balance: number }
+      setLoading(true);
+      const data = await getWalletBalance(); // { balance }
       setBalance(Number(data?.balance || 0));
     } catch (e) {
       setError("Can’t reach server. Pull to refresh.");
@@ -57,13 +54,13 @@ export default function MoneyScreen() {
     }
   }, []);
 
-  // first mount
+  // initial load
   useEffect(() => {
     loadMe();
     loadBalance();
   }, [loadMe, loadBalance]);
 
-  // refresh balance whenever this tab regains focus
+  // refresh when screen gains focus
   useFocusEffect(
     useCallback(() => {
       loadBalance();
@@ -75,25 +72,18 @@ export default function MoneyScreen() {
     loadBalance();
   };
 
-  const goSend = () => navigation.navigate("SendMoney");
-  const goWithdraw = () => navigation.navigate("Withdraw");
-  const goAddCash = () => navigation.navigate("AddCash"); // placeholder
+  const formattedBalance = `₦${balance.toLocaleString()}`;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#0B0B0C" }}>
-      <StatusBar barStyle="light-content" />
+    <SafeAreaView style={styles.safeArea}>
       <ScrollView
-        style={[styles.container]}
-        contentContainerStyle={{
-          paddingTop: Math.max(insets.top - 8, 8), // keep clear of status icons
-          paddingHorizontal: 16,
-          paddingBottom: 24,
-        }}
+        style={styles.container}
+        contentContainerStyle={{ padding: 16 }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor="#00C853"
+            tintColor="#00C244"
           />
         }
       >
@@ -106,65 +96,66 @@ export default function MoneyScreen() {
                 .toUpperCase()}
             </Text>
           </View>
-
           <View style={{ flex: 1 }}>
-            <Text style={styles.welcome} numberOfLines={1}>
+            <Text style={styles.welcome}>
               Hi, {greetingName} <Text>👋</Text>
             </Text>
-            <Text style={styles.welcomeSub}>Welcome back</Text>
+            <Text style={styles.welcomeSub}>Welcome back to TapPay</Text>
           </View>
 
-          <Image
-            source={require("../assets/logo/logo.png")}
-            style={styles.logo}
-            resizeMode="contain"
-          />
+          {/* you removed the TapPay icon; keeping placeholder in case you add it later */}
+          {/* <Image source={require("../assets/tappay-icon.png")} style={styles.logo} /> */}
         </View>
 
         {/* Error banner */}
-        {!!error && (
+        {error ? (
           <View style={styles.errorBanner}>
             <Text style={styles.errorText}>{error}</Text>
           </View>
-        )}
+        ) : null}
 
-        {/* Balance Card */}
-        <View style={styles.card}>
-          {/* decorative corner */}
-          <View style={styles.cardDeco} />
-
-          <Text style={styles.cardLabel}>Available Balance</Text>
+        {/* Balance card */}
+        <View style={styles.balanceCard}>
+          <Text style={styles.balanceLabel}>Balance</Text>
 
           {loading ? (
-            <View style={{ paddingVertical: 18 }}>
-              <ActivityIndicator color="#00C853" />
-            </View>
+            <ActivityIndicator color="#00C244" style={{ marginVertical: 12 }} />
           ) : (
-            <Text style={styles.amount}>
-              ₦ {Number(balance).toLocaleString()}
-            </Text>
+            <Text style={styles.balanceAmount}>{formattedBalance}</Text>
           )}
 
+          {/* 2×2 BUTTON GRID */}
           <View style={styles.cardButtons}>
-            <TouchableOpacity style={styles.primaryBtn} onPress={goSend}>
+            <TouchableOpacity
+              style={styles.primaryBtn}
+              onPress={() => navigation.navigate("SendMoney")}
+            >
               <Text style={styles.primaryBtnText}>Send</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.neutralBtn} onPress={goWithdraw}>
-              <Text style={styles.neutralBtnText}>Cash Out</Text>
+            <TouchableOpacity
+              style={styles.secondaryBtn}
+              onPress={() => navigation.navigate("RequestMoney")}
+            >
+              <Text style={styles.secondaryBtnText}>Request</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.ghostBtn, styles.ghostBtnDisabled]}
-              onPress={goAddCash}
-              activeOpacity={0.9}
+              style={styles.secondaryBtn}
+              onPress={() => navigation.navigate("Withdraw")} // ✅ old route name
             >
-              <Text style={styles.ghostBtnText}>Add Cash</Text>
+              <Text style={styles.secondaryBtnText}>Cash Out</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.secondaryBtn}
+              onPress={() => navigation.navigate("AddCash")} // ✅ old route name
+            >
+              <Text style={styles.secondaryBtnText}>Add Cash</Text>
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* Tip */}
         <Text style={styles.tip}>
           Tip: After a transfer or cash out, this tab auto-refreshes when it
           regains focus.
@@ -175,119 +166,105 @@ export default function MoneyScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  safeArea: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+  },
+  container: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+  },
 
   // Top bar
   topbar: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 14,
+    marginBottom: 16,
   },
   avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#1C1D20",
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: "#E6F7EE",
     alignItems: "center",
     justifyContent: "center",
     marginRight: 10,
     borderWidth: 1,
-    borderColor: "#2A2D31",
+    borderColor: "#C5EED7",
   },
-  avatarText: { color: "#E6E6E6", fontWeight: "800" },
-  welcome: { color: "#FFFFFF", fontSize: 18, fontWeight: "900" },
-  welcomeSub: { color: "#9AA0A6", marginTop: 2, fontSize: 12 },
+  avatarText: { color: "#00C244", fontWeight: "800" },
+  welcome: { color: "#111827", fontSize: 20, fontWeight: "900" },
+  welcomeSub: { color: "#6B7280", marginTop: 2, fontSize: 12 },
   logo: { width: 26, height: 26, marginLeft: 10, opacity: 0.95 },
 
   // Error banner
   errorBanner: {
-    backgroundColor: "#3A1212",
-    borderColor: "#5A1C1C",
+    backgroundColor: "#FEF2F2",
+    borderColor: "#FECACA",
     borderWidth: 1,
     padding: 10,
     borderRadius: 12,
-    marginBottom: 10,
+    marginBottom: 12,
   },
-  errorText: { color: "#FF6B6B", fontWeight: "700" },
+  errorText: { color: "#991B1B", fontSize: 13 },
 
   // Balance card
-  card: {
-    backgroundColor: "#15231C",
-    borderRadius: 18,
+  balanceCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
     padding: 18,
     borderWidth: 1,
-    borderColor: "#1E2B25",
-    marginBottom: 14,
-    overflow: "hidden",
-    ...Platform.select({
-      android: { elevation: 2 },
-      ios: {
-        shadowColor: "#000",
-        shadowOpacity: 0.25,
-        shadowRadius: 12,
-        shadowOffset: { width: 0, height: 8 },
-      },
-    }),
+    borderColor: "#E5E7EB",
+    shadowColor: "#000",
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 3,
   },
-  cardDeco: {
-    position: "absolute",
-    right: -40,
-    top: -40,
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    backgroundColor: "rgba(0,255,127,0.08)",
+  balanceLabel: {
+    color: "#6B7280",
+    fontSize: 14,
+    marginBottom: 4,
   },
-  cardLabel: { color: "#B8C2BA", fontSize: 13, marginBottom: 6 },
-  amount: {
-    color: "#FFFFFF",
-    fontSize: 42,
+  balanceAmount: {
+    color: "#111827",
+    fontSize: 40,
     fontWeight: "900",
-    letterSpacing: 0.5,
-    marginBottom: 14,
+    marginBottom: 20,
   },
 
-  cardButtons: { flexDirection: "row", gap: 10 },
-
+  // Buttons grid
+  cardButtons: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+  },
   primaryBtn: {
-    flex: 1,
-    backgroundColor: "#00FF7F",
+    width: "48%",
+    backgroundColor: "#00C244",
+    borderRadius: 16,
     paddingVertical: 14,
-    borderRadius: 14,
     alignItems: "center",
+    marginBottom: 10,
   },
-  primaryBtnText: { color: "#000", fontWeight: "900", fontSize: 16 },
+  primaryBtnText: { color: "#FFFFFF", fontSize: 16, fontWeight: "800" },
 
-  neutralBtn: {
-    flex: 1,
-    backgroundColor: "#232427",
+  secondaryBtn: {
+    width: "48%",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
     paddingVertical: 14,
-    borderRadius: 14,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#2E3237",
-  },
-  neutralBtnText: { color: "#EDEFF1", fontWeight: "800", fontSize: 16 },
-
-  ghostBtn: {
-    flex: 1,
-    backgroundColor: "#1A1B1E",
-    paddingVertical: 14,
-    borderRadius: 14,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#2E3237",
+    borderColor: "#E5E7EB",
+    marginBottom: 10,
   },
-  ghostBtnDisabled: {
-    opacity: 0.7,
-  },
-  ghostBtnText: { color: "#C9CDD2", fontWeight: "800", fontSize: 16 },
+  secondaryBtnText: { color: "#111827", fontSize: 16, fontWeight: "700" },
 
-  // Tip
   tip: {
-    color: "#8E949C",
-    marginTop: 6,
+    color: "#6B7280",
+    marginTop: 16,
     fontSize: 12,
     lineHeight: 18,
+    paddingHorizontal: 16,
   },
 });

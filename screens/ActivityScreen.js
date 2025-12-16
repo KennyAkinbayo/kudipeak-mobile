@@ -1,8 +1,13 @@
 // screens/ActivityScreen.js
-import React, { useEffect, useMemo, useState, useCallback } from "react";
-import { useFocusEffect } from "@react-navigation/native";
+import React, {
+  useEffect,
+  useMemo,
+  useState,
+  useCallback,
+  useRef,
+} from "react";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import {
-  SafeAreaView,
   View,
   Text,
   StyleSheet,
@@ -10,14 +15,24 @@ import {
   RefreshControl,
   ActivityIndicator,
   TouchableOpacity,
-  StatusBar,
+  Alert,
+  Modal,
+  TextInput,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { ArrowUpRight, ArrowDownLeft } from "lucide-react-native";
+
 import { getHistoryNormalized } from "../services/wallet";
+import {
+  getRequests,
+  acceptRequest,
+  rejectRequest,
+  cancelRequest,
+} from "../services/requests";
 
-const FILTERS = ["All", "Sent", "Received", "Failed"];
+const FILTERS = ["All", "Sent", "Received", "Failed", "Requests"];
 
-/* ---------- helpers ---------- */
+// ---- helpers ----
 function dayLabel(iso) {
   const d = iso ? new Date(iso) : new Date();
   const today = new Date();
@@ -49,52 +64,34 @@ function initials(name = "TX") {
   return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
-/**
- * Decide the display title/subtitle by raw.type (FUND/WITHDRAW/TRANSFER).
- * Fallback to direction-based labels.
- */
-function getDisplayTexts(item) {
-  const rawType = String(
-    item?.raw?.type || item?.raw?.txnType || item?.raw?.transactionType || ""
-  ).toUpperCase();
-
-  const time = new Date(item.createdAt).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-
-  // FUND
-  if (rawType === "FUND") {
-    return {
-      title: "You added cash",
-      subtitle: item.raw?.description || `Added · ${time}`,
-    };
+function fullNameFromUser(u) {
+  if (!u) return "Unknown user";
+  if (u.firstName || u.lastName) {
+    return (
+      `${u.firstName || ""} ${u.lastName || ""}`.trim() ||
+      u.email ||
+      u.handle ||
+      "Unknown user"
+    );
   }
-
-  // WITHDRAW
-  if (rawType === "WITHDRAW") {
-    return {
-      title: "You cashed out",
-      subtitle: item.raw?.description || `Cash out · ${time}`,
-    };
-  }
-
-  // TRANSFER or unknown → use direction
-  if (item.direction === "sent") {
-    return {
-      title: "You sent money",
-      subtitle: item.raw?.description || `Sent · ${time}`,
-    };
-  }
-  return {
-    title: "You received money",
-    subtitle: item.raw?.description || `Received · ${time}`,
-  };
+  if (u.name) return u.name;
+  if (u.email) return u.email;
+  if (u.handle) return `@${u.handle}`;
+  return "Unknown user";
 }
 
-/* ---------- screen ---------- */
+function formatNaira(n) {
+  const value = Number(n || 0);
+  return `₦${value.toLocaleString("en-NG")}`;
+}
+
+// ---- screen ----
 export default function ActivityScreen() {
+  const navigation = useNavigation();
+
   const [active, setActive] = useState("All");
+
+  // transactions
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -103,16 +100,97 @@ export default function ActivityScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
 
-  const load = useCallback(async (pageToLoad = 1, append = false) => {
+  // requests
+  const [incomingReq, setIncomingReq] = useState([]);
+  const [outgoingReq, setOutgoingReq] = useState([]);
+  const [reqError, setReqError] = useState(false);
+  const [reqLoading, setReqLoading] = useState(false);
+  const [reqActionId, setReqActionId] = useState(null);
+
+  // =========================
+  // PIN
+  // =========================
+  const [pinVisible, setPinVisible] = useState(false);
+  const [pinValue, setPinValue] = useState("");
+  const [pinError, setPinError] = useState("");
+  const [pinSubmitting, setPinSubmitting] = useState(false);
+  const [acceptingReqId, setAcceptingReqId] = useState(null);
+
+  // =========================
+  // PIN
+  // =========================
+  const activeRef = useRef(active);
+  const pollInFlightRef = useRef(false);
+
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
+
+  const openPinModal = (reqId) => {
+    setAcceptingReqId(reqId);
+    setPinValue("");
+    setPinError("");
+    setPinVisible(true);
+  };
+
+  const closePinModal = () => {
+    if (pinSubmitting) return;
+    setPinVisible(false);
+    setPinValue("");
+    setPinError("");
+    setAcceptingReqId(null);
+  };
+
+  const confirmAcceptWithPin = async () => {
+    if (!acceptingReqId) return;
+
+    const pin = String(pinValue || "").trim();
+    if (!pin) {
+      setPinError("Enter your PIN to accept.");
+      return;
+    }
+
+    try {
+      setPinSubmitting(true);
+      setReqActionId(acceptingReqId);
+
+      await acceptRequest(acceptingReqId, pin);
+
+      closePinModal();
+      await Promise.all([loadRequests(), loadTx(1, false)]);
+    } catch (e) {
+      const msg =
+        e?.response?.data?.error ||
+        e?.message ||
+        "Wrong PIN or failed to accept request.";
+      setPinError(msg);
+    } finally {
+      setPinSubmitting(false);
+      setReqActionId(null);
+    }
+  };
+
+  // badge counts ONLY incoming pending
+  const pendingRequestsCount = useMemo(() => {
+    const incCount = (incomingReq || []).filter(
+      (r) => String(r.status).toUpperCase() === "PENDING"
+    ).length;
+    return incCount;
+  }, [incomingReq]);
+
+  // -------- LOAD TRANSACTIONS ----------
+  const loadTx = useCallback(async (pageToLoad = 1, append = false) => {
     try {
       if (append) setLoadingMore(true);
       else {
         setLoading(true);
         setError(false);
       }
+
       const txs = await getHistoryNormalized(pageToLoad);
       setItems((prev) => (append ? [...prev, ...txs] : txs));
-      setHasMore(txs.length === 20); // adjust if your API paginates differently
+
+      setHasMore(txs.length === 20);
       setPage(pageToLoad);
     } catch (e) {
       console.log("History error:", e?.message || e);
@@ -124,30 +202,91 @@ export default function ActivityScreen() {
     }
   }, []);
 
+  // -------- LOAD REQUESTS ----------
+  const loadRequests = useCallback(async () => {
+    try {
+      setReqError(false);
+      setReqLoading(true);
+      const res = await getRequests();
+      const incoming = Array.isArray(res?.incoming) ? res.incoming : [];
+      const outgoing = Array.isArray(res?.outgoing) ? res.outgoing : [];
+      setIncomingReq(incoming);
+      setOutgoingReq(outgoing);
+    } catch (e) {
+      console.log("Requests load error:", e?.message || e);
+      setReqError(true);
+      setIncomingReq([]);
+      setOutgoingReq([]);
+    } finally {
+      setReqLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    load(1, false);
-  }, [load]);
+    loadTx(1, false);
+    loadRequests();
+  }, [loadTx, loadRequests]);
 
   useFocusEffect(
     useCallback(() => {
-      load(1, false);
-    }, [load])
+      // initial fetch on focus
+      loadTx(1, false);
+      loadRequests();
+
+      // poll while focused (updates other phone without pull-to-refresh)
+      const intervalId = setInterval(async () => {
+        if (pollInFlightRef.current) return;
+        pollInFlightRef.current = true;
+
+        try {
+          // Always refresh requests so badge stays fresh
+          await loadRequests();
+
+          // Only refresh transactions when user is NOT in Requests tab
+          // (keeps it lighter + avoids jumping while viewing requests)
+          if (activeRef.current !== "Requests") {
+            await loadTx(1, false);
+          }
+        } catch (e) {
+          // keep silent; your existing error UI already handles failures
+        } finally {
+          pollInFlightRef.current = false;
+        }
+      }, 6000); // every 6 seconds
+
+      return () => clearInterval(intervalId);
+    }, [loadTx, loadRequests])
   );
 
+  /*
+  useFocusEffect(
+    useCallback(() => {
+      loadTx(1, false);
+      loadRequests();
+    }, [loadTx, loadRequests])
+  );
+*/
   const onRefresh = () => {
     setRefreshing(true);
-    load(1, false);
+    loadTx(1, false);
+    loadRequests();
   };
 
-  const onEnd = () => {
-    if (!loadingMore && hasMore && !loading && !refreshing) {
-      load(page + 1, true);
+  const onEndReached = () => {
+    if (
+      !loadingMore &&
+      hasMore &&
+      !loading &&
+      !refreshing &&
+      active !== "Requests"
+    ) {
+      loadTx(page + 1, true);
     }
   };
 
-  // filter
+  // ====== TRANSACTIONS VIEW ======
   const filtered = useMemo(() => {
-    if (active === "All") return items;
+    if (active === "All" || active === "Requests") return items;
     if (active === "Sent") return items.filter((t) => t.direction === "sent");
     if (active === "Received")
       return items.filter((t) => t.direction === "received");
@@ -156,7 +295,6 @@ export default function ActivityScreen() {
     return items;
   }, [active, items]);
 
-  // group with headers
   const dataWithHeaders = useMemo(() => {
     const out = [];
     let current = null;
@@ -175,7 +313,38 @@ export default function ActivityScreen() {
     return out;
   }, [filtered]);
 
-  const renderItem = ({ item }) => {
+  // ====== REQUESTS VIEW ======
+  // FIX: incoming shows PENDING only
+  // FIX: outgoing shows PENDING + REJECTED + ACCEPTED (so sender sees declined/accepted)
+  // CANCELLED stays hidden (disappears from both)
+  const requestsList = useMemo(() => {
+    const arr = [];
+
+    const statusUp = (r) => String(r.status || "").toUpperCase();
+
+    (incomingReq || []).forEach((r) => {
+      const s = statusUp(r);
+      if (s === "PENDING") arr.push({ ...r, __dir: "incoming" });
+    });
+
+    (outgoingReq || []).forEach((r) => {
+      const s = statusUp(r);
+      if (s === "PENDING" || s === "REJECTED" || s === "ACCEPTED") {
+        arr.push({ ...r, __dir: "outgoing" });
+      }
+    });
+
+    arr.sort((a, b) => {
+      const da = new Date(a.createdAt || a.created_at || 0).getTime();
+      const db = new Date(b.createdAt || b.created_at || 0).getTime();
+      return db - da;
+    });
+
+    return arr;
+  }, [incomingReq, outgoingReq]);
+
+  // -------- RENDER TX ROW ----------
+  const renderTxItem = ({ item }) => {
     if (item.__header) {
       return (
         <View style={styles.sectionHeaderWrap}>
@@ -185,110 +354,401 @@ export default function ActivityScreen() {
     }
 
     const failed = String(item.status).toLowerCase() === "failed";
-    const amountIsPositive = item.amountSigned > 0 && !failed;
-    const amountColor = failed
-      ? "#E53935"
-      : amountIsPositive
-      ? "#00FF7F"
-      : "#FF4C4C";
-    const { title, subtitle } = getDisplayTexts(item);
+    const positive = item.amountSigned > 0 && !failed;
+    const amountColor = failed ? "#B91C1C" : positive ? "#00C244" : "#EF4444";
+
+    const time = new Date(item.createdAt).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    const rawType = String(item.raw?.type || "").toUpperCase();
+    let title = item.name;
+    let subtitle = item.subtitle;
+
+    if (rawType === "FUND") {
+      title = "Cash added";
+      subtitle = item.raw?.description || `Cash added · ${time}`;
+    } else if (rawType === "WITHDRAW") {
+      title = "Cash out";
+      subtitle = item.raw?.description || `Cash out · ${time}`;
+    } else if (rawType === "TRANSFER") {
+      const senderLabel =
+        item.raw?.sender?.handle || item.raw?.sender?.email || "Unknown sender";
+
+      const receiverLabel =
+        item.raw?.receiver?.handle ||
+        item.raw?.receiver?.email ||
+        "Unknown recipient";
+
+      if (item.direction === "sent") {
+        title = "You sent money";
+        subtitle = `To ${receiverLabel}`;
+      } else {
+        title = "You received money";
+        subtitle = `From ${senderLabel}`;
+      }
+    } else {
+      title =
+        item.name ||
+        (item.direction === "sent" ? "You sent money" : "You received money");
+      subtitle =
+        item.subtitle ||
+        `${item.direction === "sent" ? "Sent" : "Received"} · ${time}`;
+    }
+
+    let avatarBg = "#E5E7EB";
+    let avatarColor = "#111827";
+    let avatarText = initials(title);
+
+    if (rawType === "FUND" || rawType === "WITHDRAW") {
+      avatarBg = "#00C244";
+      avatarColor = "#FFFFFF";
+      avatarText = "₦";
+    } else if (rawType === "TRANSFER") {
+      const senderLabel =
+        item.raw?.sender?.handle || item.raw?.sender?.email || "";
+      const receiverLabel =
+        item.raw?.receiver?.handle || item.raw?.receiver?.email || "";
+      const isSent = item.direction === "sent";
+      const otherLabel = isSent ? receiverLabel : senderLabel;
+
+      const firstChar = String(otherLabel || "")
+        .trim()
+        .charAt(0)
+        .toUpperCase();
+
+      avatarText = firstChar || initials(title);
+    }
+
+    const handlePress = () => {
+      (navigation.getParent() ?? navigation).navigate("TransactionDetail", {
+        tx: item,
+      });
+    };
+
+    return (
+      <TouchableOpacity onPress={handlePress} activeOpacity={0.85}>
+        <View style={styles.rowCard}>
+          <View style={styles.rowLeft}>
+            <View style={[styles.avatar, { backgroundColor: avatarBg }]}>
+              <Text style={[styles.avatarText, { color: avatarColor }]}>
+                {avatarText}
+              </Text>
+            </View>
+            <View>
+              <Text style={styles.name}>{title}</Text>
+              <Text style={styles.subtitle}>{subtitle}</Text>
+            </View>
+          </View>
+
+          <View style={styles.rowRight}>
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              {!failed &&
+                (positive ? (
+                  <ArrowDownLeft
+                    size={18}
+                    color="#00C244"
+                    style={{ marginRight: 6 }}
+                  />
+                ) : (
+                  <ArrowUpRight
+                    size={18}
+                    color="#EF4444"
+                    style={{ marginRight: 6 }}
+                  />
+                ))}
+              <Text style={[styles.amount, { color: amountColor }]}>
+                {failed ? "—" : positive ? "+" : "−"}₦
+                {Math.abs(item.amountSigned).toLocaleString()}
+              </Text>
+            </View>
+            <Text style={styles.time}>{time}</Text>
+          </View>
+        </View>
+      </TouchableOpacity>
+    );
+  };
+
+  // -------- REQUEST ACTION HANDLERS --------
+  const refreshAllAfterAction = async () => {
+    await Promise.all([loadRequests(), loadTx(1, false)]);
+  };
+
+  const handleAccept = (reqId) => {
+    openPinModal(reqId);
+  };
+
+  const handleDecline = async (reqId) => {
+    try {
+      setReqActionId(reqId);
+      await rejectRequest(reqId);
+      await refreshAllAfterAction();
+    } catch (e) {
+      const msg =
+        e?.response?.data?.error || e?.message || "Failed to decline request.";
+      Alert.alert("Error", msg);
+    } finally {
+      setReqActionId(null);
+    }
+  };
+
+  const handleCancel = async (reqId) => {
+    try {
+      setReqActionId(reqId);
+      await cancelRequest(reqId);
+      await refreshAllAfterAction();
+    } catch (e) {
+      const msg =
+        e?.response?.data?.error || e?.message || "Failed to cancel request.";
+      Alert.alert("Error", msg);
+    } finally {
+      setReqActionId(null);
+    }
+  };
+
+  // -------- RENDER REQUEST ROW ----------
+  const renderRequestItem = ({ item }) => {
+    const dir = item.__dir;
+    const status = String(item.status || "").toUpperCase();
+    const isPending = status === "PENDING";
+    const isIncoming = dir === "incoming";
+
+    const counterparty = isIncoming ? item.fromUser : item.toUser;
+    const counterpartyName = fullNameFromUser(counterparty);
+    const firstChar = counterpartyName.trim().charAt(0).toUpperCase() || "T";
+
+    const amountText = formatNaira(item.amount);
+    const when = new Date(item.createdAt || item.created_at).toLocaleString(
+      undefined,
+      {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }
+    );
+
+    let title;
+    let subtitle;
+
+    if (isIncoming) {
+      title = counterpartyName;
+      subtitle = `requested ${amountText}`;
+    } else {
+      title = `You requested ${amountText}`;
+      subtitle = `From ${counterpartyName}`;
+    }
+
+    const actionLoading = reqActionId === item.id;
+
+    // Status pill for sender (outgoing) when REJECTED/ACCEPTED
+    let statusLabel = "";
+    let statusColor = "#9CA3AF";
+    if (!isPending) {
+      if (status === "ACCEPTED") {
+        statusLabel = "Accepted";
+        statusColor = "#16A34A";
+      } else if (status === "REJECTED") {
+        statusLabel = "Declined";
+        statusColor = "#B91C1C";
+      } else {
+        statusLabel = status;
+        statusColor = "#6B7280";
+      }
+    }
 
     return (
       <View style={styles.rowCard}>
         <View style={styles.rowLeft}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{initials(title)}</Text>
+          <View style={[styles.avatar, { backgroundColor: "#E5E7EB" }]}>
+            <Text style={[styles.avatarText, { color: "#111827" }]}>
+              {firstChar}
+            </Text>
           </View>
           <View>
             <Text style={styles.name}>{title}</Text>
-            <Text style={styles.subtitle} numberOfLines={1}>
-              {subtitle}
-            </Text>
+            <Text style={styles.subtitle}>{subtitle}</Text>
+            <Text style={[styles.time, { marginTop: 2 }]}>{when}</Text>
           </View>
         </View>
 
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
-          {!failed &&
-            (amountIsPositive ? (
-              <ArrowDownLeft
-                size={18}
-                color="#00FF7F"
-                style={{ marginRight: 6 }}
-              />
-            ) : (
-              <ArrowUpRight
-                size={18}
-                color="#FF4C4C"
-                style={{ marginRight: 6 }}
-              />
-            ))}
-          <Text style={[styles.amount, { color: amountColor }]}>
-            {failed ? "—" : amountIsPositive ? "+" : "−"}₦{" "}
-            {Math.abs(item.amountSigned).toLocaleString()}
+        <View style={styles.requestRight}>
+          <Text style={[styles.amount, { color: "#111827" }]}>
+            {amountText}
           </Text>
+
+          {isPending ? (
+            isIncoming ? (
+              <View style={styles.reqButtonsRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.reqPrimaryBtn,
+                    actionLoading && { opacity: 0.6 },
+                  ]}
+                  onPress={() => handleAccept(item.id)}
+                  disabled={actionLoading}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.reqPrimaryText}>Accept</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.reqSecondaryBtn,
+                    actionLoading && { opacity: 0.6 },
+                  ]}
+                  onPress={() => handleDecline(item.id)}
+                  disabled={actionLoading}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.reqSecondaryText}>Decline</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={styles.reqButtonsRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.reqSecondaryBtn,
+                    actionLoading && { opacity: 0.6 },
+                  ]}
+                  onPress={() => handleCancel(item.id)}
+                  disabled={actionLoading}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.reqSecondaryText}>Cancel</Text>
+                </TouchableOpacity>
+              </View>
+            )
+          ) : (
+            // show status pill for outgoing accepted/declined
+            <View style={styles.reqStatusPill}>
+              <Text style={[styles.reqStatusText, { color: statusColor }]}>
+                {statusLabel}
+              </Text>
+            </View>
+          )}
         </View>
       </View>
     );
   };
 
+  const showingRequests = active === "Requests";
+
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="light-content" />
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <View style={styles.container}>
-        {/* Title */}
         <View style={styles.header}>
           <Text style={styles.headerTitle}>Activity</Text>
+          <Text style={styles.headerSub}>
+            {showingRequests
+              ? "See who is requesting money from you and what you requested."
+              : "Your recent sends, cash-ins and cash-outs."}
+          </Text>
         </View>
 
-        {/* Error banner */}
-        {error && (
+        {error && !showingRequests && (
           <View style={styles.errorBanner}>
             <Text style={styles.errorText}>
-              Can’t reach server. Pull to refresh.
+              Can&apos;t reach server. Pull to refresh.
             </Text>
           </View>
         )}
 
-        {/* Filters */}
-        <View style={styles.chips}>
-          {FILTERS.map((f) => (
-            <TouchableOpacity
-              key={f}
-              onPress={() => setActive(f)}
-              style={[styles.chip, active === f && styles.chipActive]}
-              activeOpacity={0.8}
-            >
-              <Text
-                style={[styles.chipText, active === f && styles.chipTextActive]}
+        {reqError && showingRequests && (
+          <View style={styles.errorBanner}>
+            <Text style={styles.errorText}>
+              Can&apos;t load requests. Pull to refresh.
+            </Text>
+          </View>
+        )}
+
+        <View style={styles.chipsRow}>
+          {FILTERS.map((f) => {
+            const isReqChip = f === "Requests";
+            const activeChip = active === f;
+            const showBadge = isReqChip && pendingRequestsCount > 0;
+
+            return (
+              <TouchableOpacity
+                key={f}
+                onPress={() => setActive(f)}
+                style={[styles.chip, activeChip && styles.chipActive]}
+                activeOpacity={0.8}
               >
-                {f}
-              </Text>
-            </TouchableOpacity>
-          ))}
+                <View style={styles.chipInnerRow}>
+                  <Text
+                    style={[
+                      styles.chipText,
+                      activeChip && styles.chipTextActive,
+                    ]}
+                  >
+                    {f}
+                  </Text>
+                  {showBadge && (
+                    <View
+                      style={[styles.badge, activeChip && styles.badgeActive]}
+                    >
+                      <Text style={styles.badgeText}>
+                        {pendingRequestsCount}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
-        {/* List */}
-        {loading && !refreshing ? (
+        {showingRequests ? (
+          reqLoading && !refreshing ? (
+            <View style={{ padding: 20 }}>
+              <ActivityIndicator color="#00C244" />
+            </View>
+          ) : (
+            <FlatList
+              data={requestsList}
+              keyExtractor={(item) => `req-${item.id}`}
+              renderItem={renderRequestItem}
+              contentContainerStyle={{ paddingBottom: 24 }}
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={onRefresh}
+                  tintColor="#16A34A"
+                />
+              }
+              ListEmptyComponent={
+                <View style={styles.empty}>
+                  <Text style={styles.emptyTitle}>No requests</Text>
+                  <Text style={styles.emptyMeta}>
+                    When someone requests money from you, it will show up here.
+                  </Text>
+                </View>
+              }
+            />
+          )
+        ) : loading && !refreshing ? (
           <View style={{ padding: 20 }}>
-            <ActivityIndicator color="#00C853" />
+            <ActivityIndicator color="#00C244" />
           </View>
         ) : (
           <FlatList
             data={dataWithHeaders}
             keyExtractor={(item) =>
-              item.id || `${item.createdAt}-${item.amount}`
+              item.__header ? item.id : item.id?.toString()
             }
-            renderItem={renderItem}
+            renderItem={renderTxItem}
             contentContainerStyle={{ paddingBottom: 24 }}
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
                 onRefresh={onRefresh}
-                tintColor="#00C853"
+                tintColor="#16A34A"
               />
             }
             onEndReachedThreshold={0.2}
-            onEndReached={onEnd}
+            onEndReached={onEndReached}
             ListEmptyComponent={
               <View style={styles.empty}>
                 <Text style={styles.emptyTitle}>No activity yet</Text>
@@ -299,86 +759,246 @@ export default function ActivityScreen() {
             }
             ListFooterComponent={
               loadingMore ? (
-                <View style={{ paddingVertical: 16 }}>
-                  <ActivityIndicator color="#00C853" />
+                <View style={{ paddingVertical: 10 }}>
+                  <ActivityIndicator color="#00C244" />
                 </View>
               ) : null
             }
           />
         )}
+
+        {/* PIN Modal */}
+        <Modal
+          visible={pinVisible}
+          transparent
+          animationType="fade"
+          onRequestClose={closePinModal}
+        >
+          <View style={styles.pinOverlay}>
+            <View style={styles.pinCard}>
+              <Text style={styles.pinTitle}>Enter PIN</Text>
+              <Text style={styles.pinSub}>
+                Enter your transfer PIN to accept this request.
+              </Text>
+
+              <TextInput
+                value={pinValue}
+                onChangeText={(t) => {
+                  setPinValue(t);
+                  if (pinError) setPinError("");
+                }}
+                keyboardType="number-pad"
+                secureTextEntry
+                maxLength={6}
+                style={styles.pinInput}
+              />
+
+              {!!pinError && <Text style={styles.pinError}>{pinError}</Text>}
+
+              <View style={styles.pinBtnRow}>
+                <TouchableOpacity
+                  style={styles.pinCancelBtn}
+                  onPress={closePinModal}
+                  disabled={pinSubmitting}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.pinCancelText}>Cancel</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.pinConfirmBtn}
+                  onPress={confirmAcceptWithPin}
+                  disabled={pinSubmitting}
+                  activeOpacity={0.85}
+                >
+                  {pinSubmitting ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.pinConfirmText}>Confirm</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
       </View>
     </SafeAreaView>
   );
 }
 
-/* ---------- styles ---------- */
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#0B0B0C" },
-  container: { flex: 1, paddingHorizontal: 16 },
+  safeArea: { flex: 1, backgroundColor: "#FFFFFF" },
+  container: { flex: 1, backgroundColor: "#FFFFFF", padding: 16 },
 
-  header: { marginTop: 6, marginBottom: 10 },
-  headerTitle: { fontSize: 24, fontWeight: "800", color: "#FFFFFF" },
+  header: { marginBottom: 6 },
+  headerTitle: { fontSize: 24, fontWeight: "800", color: "#111827" },
+  headerSub: { color: "#6B7280", fontSize: 12, marginTop: 4 },
 
   errorBanner: {
-    backgroundColor: "#3A1212",
-    borderColor: "#5A1C1C",
+    backgroundColor: "#FEE2E2",
+    borderColor: "#FCA5A5",
     borderWidth: 1,
     padding: 10,
     borderRadius: 12,
     marginBottom: 10,
   },
-  errorText: { color: "#FF6B6B", fontWeight: "700" },
+  errorText: { color: "#B91C1C", fontWeight: "700", fontSize: 12 },
 
-  chips: { flexDirection: "row", gap: 8, marginBottom: 10, flexWrap: "wrap" },
-  chip: {
-    borderRadius: 18,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    backgroundColor: "#1C1C20",
+  chipsRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 10,
+    marginBottom: 12,
+    flexWrap: "nowrap",
   },
-  chipActive: { backgroundColor: "#00C853" },
-  chipText: { color: "#B8BFC6", fontSize: 12, fontWeight: "700" },
-  chipTextActive: { color: "#0B0B0C" },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    backgroundColor: "#FFFFFF",
+  },
+  chipActive: { backgroundColor: "#00C244", borderColor: "#00C244" },
+  chipInnerRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  chipText: { color: "#6B7280", fontSize: 12, fontWeight: "700" },
+  chipTextActive: { color: "#FFFFFF" },
+
+  badge: {
+    minWidth: 18,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 999,
+    backgroundColor: "#E5E7EB",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badgeActive: { backgroundColor: "#FFFFFF" },
+  badgeText: { fontSize: 10, fontWeight: "800", color: "#111827" },
 
   sectionHeaderWrap: { paddingTop: 14, paddingBottom: 6, paddingHorizontal: 4 },
-  sectionHeaderText: { color: "#9AA0A6", fontSize: 12, fontWeight: "700" },
+  sectionHeaderText: { color: "#9CA3AF", fontSize: 12, fontWeight: "700" },
 
   rowCard: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#121315",
+    backgroundColor: "#FFFFFF",
     padding: 12,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#26282C",
+    borderColor: "#E5E7EB",
     marginBottom: 10,
-    gap: 12,
   },
   rowLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
 
-  name: { color: "#FFFFFF", fontSize: 14, fontWeight: "700", maxWidth: 210 },
-  subtitle: { color: "#9AA0A6", fontSize: 12, marginTop: 2, maxWidth: 220 },
+  name: { color: "#111827", fontSize: 14, fontWeight: "700" },
+  subtitle: { color: "#6B7280", fontSize: 12, marginTop: 2 },
   amount: { fontSize: 15, fontWeight: "800" },
 
   avatar: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "#1A1B1E",
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#2C2F34",
+    borderColor: "#E5E7EB",
   },
-  avatarText: { color: "#E6E6E6", fontWeight: "800" },
+  avatarText: { fontWeight: "800" },
+
+  rowRight: { alignItems: "flex-end", justifyContent: "center", gap: 4 },
+  time: { fontSize: 11, color: "#9CA3AF" },
+
+  requestRight: { alignItems: "flex-end", justifyContent: "center", gap: 6 },
+  reqButtonsRow: { flexDirection: "row", gap: 6, marginTop: 4 },
+  reqPrimaryBtn: {
+    backgroundColor: "#00C244",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  reqPrimaryText: { color: "#000000", fontSize: 11, fontWeight: "800" },
+  reqSecondaryBtn: {
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: "#D1D5DB",
+  },
+  reqSecondaryText: { color: "#111827", fontSize: 11, fontWeight: "700" },
+
+  // status pill (added back, minimal)
+  reqStatusPill: {
+    marginTop: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: "#F3F4F6",
+  },
+  reqStatusText: { fontSize: 11, fontWeight: "700" },
 
   empty: { alignItems: "center", paddingTop: 40 },
   emptyTitle: {
-    color: "#FFFFFF",
+    color: "#111827",
     fontSize: 16,
     fontWeight: "800",
     marginBottom: 6,
   },
-  emptyMeta: { color: "#9AA0A6", fontSize: 13, textAlign: "center" },
+  emptyMeta: { color: "#6B7280", fontSize: 13 },
+
+  // PIN modal styles
+  pinOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 24,
+  },
+  pinCard: {
+    width: "100%",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    padding: 18,
+  },
+  pinTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: "#111827",
+    marginBottom: 4,
+  },
+  pinSub: { fontSize: 12, color: "#6B7280", marginBottom: 12 },
+  pinInput: {
+    borderWidth: 1,
+    borderColor: "#D1D5DB",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 16,
+    textAlign: "center",
+    letterSpacing: 6,
+    marginBottom: 8,
+  },
+  pinError: { color: "#B91C1C", fontSize: 12, marginBottom: 8 },
+  pinBtnRow: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 8,
+    marginTop: 6,
+  },
+  pinCancelBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "#D1D5DB",
+  },
+  pinCancelText: { color: "#111827", fontSize: 13, fontWeight: "700" },
+  pinConfirmBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: "#00C244",
+  },
+  pinConfirmText: { color: "#FFFFFF", fontSize: 13, fontWeight: "800" },
 });
