@@ -1,3 +1,4 @@
+// tappay/services/auth.js
 import { api, setTokenGetter } from "./api";
 import { setItem, getItem, deleteItem } from "./storage";
 
@@ -6,6 +7,7 @@ const TOKEN_KEY = "tappay_token";
 
 // save token after login
 export async function saveToken(token) {
+  if (!token) return;
   await setItem(TOKEN_KEY, token);
 }
 
@@ -24,30 +26,23 @@ setTokenGetter(getToken);
 
 // --- API calls ---
 export async function loginApi({ email, password }) {
-  // IMPORTANT: leading slash
   const res = await api.post("/api/auth/login", { email, password });
   return res.data; // expects { token, ... }
 }
 
-export async function meApi() {
-  const res = await api.get("/api/user/me");
-  return res.data;
-}
-
-// POST /api/auth/register
-export async function registerApi({
-  email,
-  password,
-  firstName,
-  middleName,
-  lastName,
-}) {
+export async function registerApi({ email, password, firstName, lastName }) {
+  // ✅ remove middleName completely
   const res = await api.post("/api/auth/register", {
     email,
     password,
     firstName,
-    middleName, // may be null
     lastName,
   });
-  return res.data; // { message, userId, user: { ... } }
+  return res.data;
+}
+
+// ✅ THIS IS WHAT YOUR APP IS MISSING (Activity/Profile/Balance depend on it)
+export async function meApi() {
+  const res = await api.get("/api/user/me");
+  return res.data;
 }

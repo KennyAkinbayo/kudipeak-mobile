@@ -21,6 +21,13 @@ export default function SendMoneyScreen({ navigation }) {
   const [pin, setPin] = useState(""); // 4–6 digits
   const [note, setNote] = useState("");
 
+  // succes state from Modal
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [successReceipt, setSuccessReceipt] = useState({
+    recipient: "",
+    amount: 0,
+  });
+
   // UI state
   const [err, setErr] = useState("");
   const [verifying, setVerifying] = useState(false); // while verifying PIN before modal
@@ -76,8 +83,15 @@ export default function SendMoneyScreen({ navigation }) {
       setConfirming(true);
       await sendMoney({ to, amount: amountNumber, note, pin });
 
+      // Capture what we just sent (BEFORE reset)
+      setSuccessReceipt({
+        recipient: to?.trim() || "",
+        amount: amountNumber || 0,
+      });
+
       // Success → close modal, clear fields
       setShowConfirm(false);
+      setShowSuccess(true);
       setTo("");
       setAmount("");
       setPin("");
@@ -90,7 +104,9 @@ export default function SendMoneyScreen({ navigation }) {
         navigation.getParent()?.navigate("Money");
       }, 50);
 
-      Alert.alert("Success", "Transfer submitted successfully!");
+      setShowSuccess(true);
+
+      // Alert.alert("Success", "Transfer submitted successfully! YO!");  Alert is commented out.
     } catch (e) {
       const raw =
         e?.message || e?.error || e?.msg || (typeof e === "string" ? e : "");
@@ -242,6 +258,62 @@ export default function SendMoneyScreen({ navigation }) {
                   )}
                 </TouchableOpacity>
               </View>
+            </View>
+          </View>
+        </Modal>
+
+        {/* ===== Success Modal ===== */}
+        <Modal
+          visible={showSuccess}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setShowSuccess(false)}
+        >
+          <View style={styles.modalBackdrop}>
+            <View style={styles.modalCard}>
+              <Text style={styles.modalTitle}>Transfer Submitted</Text>
+
+              <Text style={{ color: "#B8BFC6", marginBottom: 12 }}>
+                Your transfer has been successfully submitted.
+              </Text>
+
+              <View style={styles.row}>
+                <Text style={styles.rowLabel}>Recipient</Text>
+                <Text style={styles.rowValue}>
+                  {successReceipt.recipient || "-"}
+                </Text>
+              </View>
+
+              <View style={styles.row}>
+                <Text style={styles.rowLabel}>Amount</Text>
+                <Text style={styles.rowValue}>
+                  ₦ {Number(successReceipt.amount || 0).toLocaleString()}
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                style={[
+                  styles.modalBtn,
+                  styles.modalConfirm,
+                  { marginTop: 16, alignSelf: "flex-end" },
+                ]}
+                onPress={() => {
+                  setShowSuccess(false);
+
+                  navigation
+                    .getParent()
+                    ?.navigate("Money", { refresh: Date.now() });
+                  navigation
+                    .getParent()
+                    ?.navigate("Activity", { refresh: Date.now() });
+
+                  setTimeout(() => {
+                    navigation.getParent()?.navigate("Money");
+                  }, 50);
+                }}
+              >
+                <Text style={styles.modalConfirmText}>OK</Text>
+              </TouchableOpacity>
             </View>
           </View>
         </Modal>

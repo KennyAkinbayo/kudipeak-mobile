@@ -1,143 +1,445 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
+  Pressable,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  View,
+  ActivityIndicator,
+  Modal,
+  TouchableOpacity,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { fundWallet } from "../services/wallet";
+import { verifyPin } from "../services/security"; // ✅ ADDED: same as SendMoneyScreen :contentReference[oaicite:2]{index=2}
+
+const PRESETS = [500, 1000, 2000, 5000, 10000, 20000];
+const PIN_LEN = 4;
+
+function formatNaira(n) {
+  const num = Number(n || 0);
+  return `₦${num.toLocaleString("en-NG")}`;
+}
+
+function PinDots({ value }) {
+  const filled = Math.min(value.length, PIN_LEN);
+  return (
+    <View style={styles.dotsRow}>
+      {Array.from({ length: PIN_LEN }).map((_, i) => (
+        <View
+          key={i}
+          style={[styles.dot, i < filled ? styles.dotFilled : styles.dotEmpty]}
+        />
+      ))}
+    </View>
+  );
+}
+
+function Key({ label, onPress, disabled }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      style={({ pressed }) => [
+        styles.key,
+        pressed && !disabled ? styles.keyPressed : null,
+        disabled ? styles.keyDisabled : null,
+      ]}
+    >
+      <Text style={styles.keyText}>{label}</Text>
+    </Pressable>
+  );
+}
 
 export default function AddCashScreen({ navigation }) {
-  const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("");
+  const [step, setStep] = useState("amount"); // "amount" | "pin"
+  const [amountStr, setAmountStr] = useState(""); // digits only
+  const [pin, setPin] = useState("");
   const [loading, setLoading] = useState(false);
-  const [err, setErr] = useState("");
 
-  const amountNumber = Number(amount);
-  const formValid = !Number.isNaN(amountNumber) && amountNumber > 0;
+  const [successVisible, setSuccessVisible] = useState(false);
+  const [successMessage, setSuccessMessage] = useState(
+    "Cash added successfully."
+  );
 
-  const handleFund = async () => {
-    setErr("");
-    if (!formValid) {
-      setErr("Enter a valid amount greater than 0.");
+  const amountNumber = useMemo(() => {
+    const n = Number(amountStr || 0);
+    return Number.isFinite(n) ? n : 0;
+  }, [amountStr]);
+
+  const canContinueAmount = amountNumber > 0 && !loading;
+  const canSubmitPin = pin.length === PIN_LEN && amountNumber > 0 && !loading;
+
+  const resetAll = () => {
+    setStep("amount");
+    setAmountStr("");
+    setPin("");
+  };
+
+  const appendAmountDigit = (d) => {
+    if (loading) return;
+    const next = (amountStr + d).replace(/^0+(\d)/, "$1");
+    setAmountStr(next);
+  };
+
+  const backspaceAmount = () => {
+    if (loading) return;
+    setAmountStr((s) => s.slice(0, -1));
+  };
+
+  const pickPreset = (v) => {
+    if (loading) return;
+    setAmountStr(String(v));
+  };
+
+  const goToPin = () => {
+    if (!canContinueAmount) return;
+    setPin("");
+    setStep("pin");
+  };
+
+  const appendPinDigit = (d) => {
+    if (loading) return;
+
+    setPin((prev) => {
+      if (prev.length >= PIN_LEN) return prev;
+
+      const next = prev + d;
+
+      // auto-submit once pin is complete
+      if (next.length === PIN_LEN) {
+        setTimeout(() => submitFund(next), 0);
+      }
+
+      return next;
+    });
+  };
+
+  const backspacePin = () => {
+    if (loading) return;
+    setPin((s) => s.slice(0, -1));
+  };
+
+  const submitFund = async (pinValue = pin) => {
+    if (loading) return;
+    if (amountNumber <= 0) return;
+
+    if ((pinValue || "").length !== PIN_LEN) {
+      Alert.alert("PIN required", "Please enter your 4-digit Cash PIN.");
       return;
     }
 
     try {
       setLoading(true);
-      await fundWallet({ amount: amountNumber, note });
-      Alert.alert("Success", "Cash added successfully.", [
-        {
-          text: "OK",
-          onPress: () => navigation.getParent()?.navigate("Money"),
-        },
-      ]);
-      setAmount("");
-      setNote("");
+
+      // ✅ NEW: verify PIN first (same pattern as SendMoneyScreen)
+      const ok = await verifyPin(pinValue); // :contentReference[oaicite:3]{index=3}
+      if (!ok) {
+        Alert.alert("Incorrect PIN", "Please try again.");
+        setPin("");
+        return; // ❌ stop here, do NOT call fundWallet
+      }
+
+      // ✅ only fund when PIN is verified
+      await fundWallet({ amount: amountNumber, pin: pinValue }); // :contentReference[oaicite:4]{index=4}
+
+      setSuccessMessage("Cash added successfully.");
+      setSuccessVisible(true);
     } catch (e) {
-      const raw = e?.message || e?.error || String(e);
-      const msg = /invalid/i.test(raw)
-        ? "Invalid amount."
-        : /network|server/i.test(raw)
-        ? "Unable to reach server."
-        : raw || "Failed to add cash.";
-      setErr(msg);
+      Alert.alert(
+        "Error",
+        e?.response?.data?.message || e?.message || "Unable to add cash."
+      );
+      setPin("");
     } finally {
       setLoading(false);
     }
   };
 
+  const renderKeypad = (mode) => {
+    const onDigit = mode === "amount" ? appendAmountDigit : appendPinDigit;
+    const onBack = mode === "amount" ? backspaceAmount : backspacePin;
+
+    return (
+      <View style={styles.keypad}>
+        <View style={styles.keypadRow}>
+          <Key label="1" onPress={() => onDigit("1")} />
+          <Key label="2" onPress={() => onDigit("2")} />
+          <Key label="3" onPress={() => onDigit("3")} />
+        </View>
+        <View style={styles.keypadRow}>
+          <Key label="4" onPress={() => onDigit("4")} />
+          <Key label="5" onPress={() => onDigit("5")} />
+          <Key label="6" onPress={() => onDigit("6")} />
+        </View>
+        <View style={styles.keypadRow}>
+          <Key label="7" onPress={() => onDigit("7")} />
+          <Key label="8" onPress={() => onDigit("8")} />
+          <Key label="9" onPress={() => onDigit("9")} />
+        </View>
+        <View style={styles.keypadRow}>
+          {mode === "amount" ? (
+            <Key label="." onPress={() => {}} disabled />
+          ) : (
+            <View style={styles.key} />
+          )}
+          <Key label="0" onPress={() => onDigit("0")} />
+          <Key label="⌫" onPress={onBack} />
+        </View>
+      </View>
+    );
+  };
+
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#0B0B0C" }}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <ScrollView
-          style={styles.container}
-          contentContainerStyle={{ padding: 20 }}
-          keyboardShouldPersistTaps="handled"
-        >
-          <Text style={styles.title}>Add Cash</Text>
+    <SafeAreaView style={styles.safe}>
+      <View style={styles.container}>
+        {/* STEP 1: AMOUNT */}
+        {step === "amount" && (
+          <View style={styles.content}>
+            <View style={styles.presetWrap}>
+              {PRESETS.map((v) => (
+                <Pressable
+                  key={v}
+                  onPress={() => pickPreset(v)}
+                  style={({ pressed }) => [
+                    styles.presetBtn,
+                    pressed ? styles.presetPressed : null,
+                  ]}
+                >
+                  <Text style={styles.presetText}>{formatNaira(v)}</Text>
+                </Pressable>
+              ))}
+            </View>
 
-          <Text style={styles.label}>Amount (₦)</Text>
-          <TextInput
-            placeholder="0.00"
-            placeholderTextColor="#8B939E"
-            style={styles.input}
-            value={amount}
-            onChangeText={setAmount}
-            keyboardType="numeric"
-          />
+            <Text style={styles.bigAmount}>{formatNaira(amountNumber)}</Text>
 
-          <Text style={styles.label}>Note (optional)</Text>
-          <TextInput
-            placeholder="Add a note"
-            placeholderTextColor="#8B939E"
-            style={[styles.input, { height: 90, textAlignVertical: "top" }]}
-            value={note}
-            onChangeText={setNote}
-            multiline
-          />
+            {renderKeypad("amount")}
+          </View>
+        )}
 
-          {!!err && <Text style={styles.error}>{err}</Text>}
+        {/* STEP 2: PIN */}
+        {step === "pin" && (
+          <View style={styles.content}>
+            <Text style={styles.bigAmount}>{formatNaira(amountNumber)}</Text>
 
-          <TouchableOpacity
-            style={[styles.btn, !formValid && { opacity: 0.6 }]}
-            onPress={handleFund}
-            activeOpacity={0.85}
-            disabled={!formValid || loading}
+            <Text style={styles.pinTitle}>Confirm your Cash PIN</Text>
+            <PinDots value={pin} />
+
+            <Pressable
+              onPress={() =>
+                Alert.alert(
+                  "Help",
+                  "If you forgot your PIN, go to Profile → Security (PIN)."
+                )
+              }
+              style={styles.helpBtn}
+            >
+              <Text style={styles.helpText}>Help</Text>
+            </Pressable>
+
+            {renderKeypad("pin")}
+
+            <Pressable
+              onPress={() => {
+                if (!loading) {
+                  setPin("");
+                  setStep("amount");
+                }
+              }}
+              style={styles.backLink}
+            >
+              <Text style={styles.backLinkText}>Back</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {/* Bottom Continue button */}
+        <View style={styles.bottomBar}>
+          <Pressable
+            onPress={() => {
+              if (step === "amount") goToPin();
+              else submitFund();
+            }}
+            disabled={step === "amount" ? !canContinueAmount : !canSubmitPin}
+            style={({ pressed }) => [
+              styles.continueBtn,
+              (step === "amount" ? !canContinueAmount : !canSubmitPin)
+                ? styles.continueDisabled
+                : styles.continueEnabled,
+              pressed ? styles.continuePressed : null,
+            ]}
           >
             {loading ? (
-              <ActivityIndicator color="#000" />
+              <ActivityIndicator />
             ) : (
-              <Text style={styles.btnText}>Add Cash</Text>
+              <Text style={styles.continueText}>Continue</Text>
             )}
-          </TouchableOpacity>
-        </ScrollView>
-      </KeyboardAvoidingView>
+          </Pressable>
+        </View>
+
+        {/* Success Modal */}
+        <Modal
+          visible={successVisible}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setSuccessVisible(false)}
+        >
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: "rgba(0,0,0,0.55)",
+              justifyContent: "center",
+              padding: 18,
+            }}
+          >
+            <View
+              style={{
+                backgroundColor: "#fff",
+                borderRadius: 12,
+                padding: 18,
+              }}
+            >
+              <Text
+                style={{ fontSize: 20, fontWeight: "700", marginBottom: 8 }}
+              >
+                Success
+              </Text>
+              <Text style={{ fontSize: 16 }}>{successMessage}</Text>
+
+              <TouchableOpacity
+                onPress={() => {
+                  setSuccessVisible(false);
+                  resetAll();
+                  navigation.goBack();
+                }}
+                style={{
+                  alignSelf: "flex-end",
+                  marginTop: 16,
+                  paddingVertical: 10,
+                  paddingHorizontal: 16,
+                }}
+              >
+                <Text style={{ color: "#007AFF", fontWeight: "700" }}>OK</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  title: {
-    fontSize: 22,
-    fontWeight: "800",
-    color: "#FFFFFF",
-    marginBottom: 16,
+  safe: { flex: 1, backgroundColor: "#fff" },
+  container: { flex: 1, backgroundColor: "#fff" },
+
+  content: {
+    flex: 1,
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    justifyContent: "flex-start",
   },
-  label: { color: "#B8BFC6", fontSize: 12, marginBottom: 6 },
-  input: {
-    backgroundColor: "#1A1B1E",
-    color: "#FFFFFF",
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 16,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: "#26282C",
-  },
-  btn: {
-    backgroundColor: "#00FF7F",
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: "center",
-    marginTop: 10,
-  },
-  btnText: { color: "#000", fontWeight: "800", fontSize: 16 },
-  error: {
-    color: "#FF4C4C",
-    textAlign: "center",
+
+  presetWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    rowGap: 14,
+    columnGap: 12,
     marginTop: 6,
-    marginBottom: 6,
   },
+  presetBtn: {
+    width: "30%",
+    paddingVertical: 10,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  presetPressed: { opacity: 0.6 },
+  presetText: { fontSize: 18, fontWeight: "700", color: "#000" },
+
+  bigAmount: {
+    textAlign: "center",
+    fontSize: 74,
+    fontWeight: "900",
+    color: "#000",
+    marginTop: 24,
+    marginBottom: 10,
+  },
+
+  pinTitle: {
+    textAlign: "center",
+    fontSize: 24,
+    fontWeight: "800",
+    color: "#000",
+    marginTop: 6,
+  },
+
+  dotsRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 12,
+    marginTop: 14,
+    marginBottom: 10,
+  },
+  dot: {
+    width: 14,
+    height: 14,
+    borderRadius: 999,
+    borderWidth: 2,
+  },
+  dotEmpty: { borderColor: "#bbb", backgroundColor: "transparent" },
+  dotFilled: { borderColor: "#000", backgroundColor: "#000" },
+
+  helpBtn: {
+    alignSelf: "center",
+    paddingVertical: 10,
+    paddingHorizontal: 34,
+    borderRadius: 22,
+    backgroundColor: "#eee",
+    marginBottom: 10,
+  },
+  helpText: { color: "#000", fontSize: 18, fontWeight: "700" },
+
+  keypad: {
+    marginTop: 6,
+    paddingHorizontal: 12,
+  },
+  keypadRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginVertical: 14,
+  },
+  key: {
+    width: "30%",
+    height: 56,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  keyPressed: { opacity: 0.5 },
+  keyDisabled: { opacity: 0.2 },
+  keyText: { fontSize: 34, fontWeight: "700", color: "#000" },
+
+  backLink: { alignSelf: "center", marginTop: 6, padding: 10 },
+  backLinkText: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#000",
+  },
+
+  bottomBar: {
+    paddingHorizontal: 18,
+    paddingBottom: 18,
+    paddingTop: 10,
+  },
+  continueBtn: {
+    height: 58,
+    borderRadius: 29,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 40,
+  },
+  continueEnabled: { backgroundColor: "#00C853" },
+  continueDisabled: { backgroundColor: "#DADADA" },
+  continuePressed: { opacity: 0.85 },
+  continueText: { fontSize: 20, fontWeight: "800", color: "#000" },
 });

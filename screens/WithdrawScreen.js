@@ -1,183 +1,426 @@
-// screens/WithdrawScreen.js
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  ActivityIndicator,
+  Modal,
 } from "react-native";
-import { useNavigation } from "@react-navigation/native";
-import { withdraw } from "../services/withdrawals";
-import { verifyPin } from "../services/security";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { withdraw } from "../services/wallet";
+import { verifyPin } from "../services/security"; // ✅ ADDED (same pattern as SendMoneyScreen)
 
-export default function WithdrawScreen() {
-  const navigation = useNavigation();
+export default function WithdrawScreen({ navigation }) {
+  const insets = useSafeAreaInsets();
 
-  const [amount, setAmount] = useState("");
+  const [step, setStep] = useState("amount"); // "amount" | "pin"
+  const [amountStr, setAmountStr] = useState("0");
   const [pin, setPin] = useState("");
-  const [note, setNote] = useState("");
-  const [err, setErr] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const amountNum = Number(amount);
-  const pinValid = /^\d{4}$/.test(pin);
-  const canSubmit = amountNum > 0 && pinValid && !submitting;
+  // ✅ Success modal state
+  const [successOpen, setSuccessOpen] = useState(false);
+  const [successTitle, setSuccessTitle] = useState("Cash out completed");
+  const [successMsg, setSuccessMsg] = useState("");
 
-  const onSubmit = async () => {
-    setErr("");
+  const amountNumber = useMemo(() => {
+    const n = Number(amountStr);
+    return Number.isFinite(n) ? n : 0;
+  }, [amountStr]);
 
-    if (!(amountNum > 0)) {
-      setErr("Enter an amount greater than 0.");
+  const canContinueAmount = amountNumber > 0 && !loading;
+  const canSubmitPin = pin.length === 4 && !loading;
+
+  const formatNaira = (n) => {
+    try {
+      return `₦${Number(n).toLocaleString("en-NG", {
+        maximumFractionDigits: 0,
+      })}`;
+    } catch {
+      return `₦${n}`;
+    }
+  };
+
+  const resetAll = () => {
+    setStep("amount");
+    setAmountStr("0");
+    setPin("");
+    setLoading(false);
+  };
+
+  const onAmountKey = (key) => {
+    if (loading) return;
+
+    if (key === "back") {
+      if (amountStr.length <= 1) return setAmountStr("0");
+      const next = amountStr.slice(0, -1);
+      return setAmountStr(next === "" ? "0" : next);
+    }
+
+    if (!/^\d$/.test(key)) return;
+
+    if (amountStr === "0") return setAmountStr(key);
+    if (amountStr.length >= 9) return;
+
+    setAmountStr((prev) => prev + key);
+  };
+
+  const submitWithdraw = async (pinValue) => {
+    if (loading) return;
+
+    if (!amountNumber || amountNumber <= 0) {
+      Alert.alert("Invalid amount", "Enter a valid amount.");
       return;
     }
-    if (!pinValid) {
-      setErr("PIN must be exactly 4 digits.");
+    if (!pinValue || pinValue.length !== 4) {
+      Alert.alert("PIN required", "Enter your 4-digit PIN.");
       return;
     }
 
     try {
-      setSubmitting(true);
+      setLoading(true);
 
-      // Optional pre-verify (fast fail UX)
-      const ok = await verifyPin(pin);
+      // ✅ NEW: verify PIN first (same “magic” as SendMoneyScreen)
+      const ok = await verifyPin(pinValue);
       if (!ok) {
-        setErr("Incorrect PIN. Please try again.");
-        setSubmitting(false);
-        return;
+        Alert.alert("Incorrect PIN", "Please try again.");
+        setPin("");
+        return; // ❌ stop here, do NOT call withdraw
       }
 
-      await withdraw({ amount: amountNum, pin, note });
+      await withdraw({
+        amount: amountNumber,
+        pin: pinValue,
+        note: "",
+      });
 
-      // success
-      Alert.alert(
-        "Cash out completed",
-        `₦ ${amountNum.toLocaleString()} has been queued for cash out.`,
-        [
-          {
-            text: "OK",
-            onPress: () => {
-              // clear form and go back to Money tab; it auto-refreshes on focus
-              setAmount("");
-              setPin("");
-              setNote("");
-              navigation.getParent()?.navigate("Money");
-            },
-          },
-        ]
+      // ✅ show modal instead of Alert
+      setSuccessTitle("Cash out completed");
+      setSuccessMsg(
+        `${formatNaira(amountNumber)} has been queued for cash out.`
       );
+      setSuccessOpen(true);
     } catch (e) {
-      const raw =
-        e?.error ||
+      const msg =
+        e?.response?.data?.message ||
         e?.message ||
-        (typeof e === "string" ? e : "Cash out failed. Please try again.");
-      const msg = /insufficient/i.test(raw)
-        ? "Insufficient balance."
-        : /pin.*incorrect/i.test(raw)
-        ? "Incorrect PIN."
-        : raw;
-
-      // show as alert (buttons MUST be an array)
-      Alert.alert("Error", String(msg), [{ text: "OK" }]);
+        "Cash out failed. Please try again.";
+      Alert.alert("Cash out failed", msg);
+      setPin("");
     } finally {
-      setSubmitting(false);
+      setLoading(false);
     }
   };
 
+  const onPinKey = async (key) => {
+    if (loading) return;
+
+    if (key === "back") {
+      if (pin.length === 0) return;
+      setPin((prev) => prev.slice(0, -1));
+      return;
+    }
+
+    if (!/^\d$/.test(key)) return;
+    if (pin.length >= 4) return;
+
+    const nextPin = pin + key;
+    setPin(nextPin);
+
+    if (nextPin.length === 4) {
+      await submitWithdraw(nextPin);
+    }
+  };
+
+  const goToPinStep = () => {
+    if (!canContinueAmount) return;
+    setStep("pin");
+    setPin("");
+  };
+
+  const closeSuccess = () => {
+    setSuccessOpen(false);
+    resetAll();
+    navigation.goBack();
+  };
+
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: "#0B0B0C" }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
-      <ScrollView contentContainerStyle={{ padding: 16 }}>
-        <Text style={styles.title}>Cash Out</Text>
+    <SafeAreaView style={styles.safe}>
+      <View style={styles.container}>
+        {step === "amount" ? (
+          <>
+            <Text style={styles.bigAmount}>{formatNaira(amountNumber)}</Text>
 
-        <Text style={styles.label}>Amount (₦)</Text>
-        <TextInput
-          placeholder="0.00"
-          placeholderTextColor="#8B939E"
-          style={styles.input}
-          keyboardType="numeric"
-          value={amount}
-          onChangeText={setAmount}
-        />
+            <View style={styles.keypadWrap}>
+              <Keypad onKey={onAmountKey} disabled={loading} />
+            </View>
 
-        <Text style={styles.label}>PIN</Text>
-        <TextInput
-          placeholder="Enter 4-digit PIN"
-          placeholderTextColor="#8B939E"
-          style={styles.input}
-          keyboardType="number-pad"
-          secureTextEntry
-          maxLength={4}
-          value={pin}
-          onChangeText={setPin}
-        />
+            <BottomButton
+              label="Continue"
+              enabled={canContinueAmount}
+              loading={loading}
+              onPress={goToPinStep}
+              bottomInset={insets.bottom}
+            />
+          </>
+        ) : (
+          <>
+            <Text style={styles.pinTitle}>Confirm your Cash PIN</Text>
+            <PinDots value={pin} />
 
-        <Text style={styles.label}>Note (optional)</Text>
-        <TextInput
-          placeholder="Add a note"
-          placeholderTextColor="#8B939E"
-          style={[styles.input, { height: 90, textAlignVertical: "top" }]}
-          multiline
-          value={note}
-          onChangeText={setNote}
-        />
+            <View style={styles.keypadWrap}>
+              <Keypad onKey={onPinKey} disabled={loading} showDot={false} />
+            </View>
 
-        {!!err && <Text style={styles.error}>{err}</Text>}
+            <TouchableOpacity
+              style={styles.secondaryBack}
+              onPress={() => {
+                if (loading) return;
+                setStep("amount");
+                setPin("");
+              }}
+              disabled={loading}
+            >
+              <Text style={styles.secondaryBackText}>Back</Text>
+            </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[styles.btn, !canSubmit && { opacity: 0.6 }]}
-          disabled={!canSubmit}
-          onPress={onSubmit}
-          activeOpacity={0.85}
+            <BottomButton
+              label="Continue"
+              enabled={canSubmitPin}
+              loading={loading}
+              onPress={() => submitWithdraw(pin)}
+              bottomInset={insets.bottom}
+            />
+          </>
+        )}
+
+        {/* ✅ Success Modal */}
+        <Modal
+          visible={successOpen}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setSuccessOpen(false)}
         >
-          {submitting ? (
-            <ActivityIndicator color="#000" />
-          ) : (
-            <Text style={styles.btnText}>Withdraw</Text>
-          )}
-        </TouchableOpacity>
-      </ScrollView>
-    </KeyboardAvoidingView>
+          <TouchableOpacity
+            activeOpacity={1}
+            onPress={() => setSuccessOpen(false)}
+            style={{
+              flex: 1,
+              backgroundColor: "rgba(0,0,0,0.45)",
+              justifyContent: "center",
+              alignItems: "center",
+              padding: 18,
+            }}
+          >
+            <TouchableOpacity
+              activeOpacity={1}
+              onPress={() => {}}
+              style={{
+                width: "100%",
+                maxWidth: 420,
+                backgroundColor: "#FFF",
+                borderRadius: 18,
+                padding: 18,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 18,
+                  fontWeight: "900",
+                  color: "#000",
+                  marginBottom: 10,
+                }}
+              >
+                {successTitle}
+              </Text>
+
+              <Text
+                style={{
+                  fontSize: 14,
+                  color: "#333",
+                  lineHeight: 18,
+                  marginBottom: 16,
+                }}
+              >
+                {successMsg}
+              </Text>
+
+              <TouchableOpacity
+                activeOpacity={0.9}
+                onPress={closeSuccess}
+                style={{
+                  backgroundColor: "#00C853",
+                  paddingVertical: 14,
+                  borderRadius: 999,
+                  alignItems: "center",
+                }}
+              >
+                <Text
+                  style={{ color: "#000", fontSize: 14, fontWeight: "900" }}
+                >
+                  OK
+                </Text>
+              </TouchableOpacity>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </Modal>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function PinDots({ value }) {
+  const filled = value.length;
+  return (
+    <View style={styles.dotsRow}>
+      {[0, 1, 2, 3].map((i) => (
+        <View
+          key={i}
+          style={[styles.dot, i < filled ? styles.dotFilled : styles.dotEmpty]}
+        />
+      ))}
+    </View>
+  );
+}
+
+function Keypad({ onKey, disabled, showDot = false }) {
+  const keys = [
+    ["1", "2", "3"],
+    ["4", "5", "6"],
+    ["7", "8", "9"],
+    [showDot ? "." : "", "0", "back"],
+  ];
+
+  return (
+    <View style={styles.keypad}>
+      {keys.map((row, rIdx) => (
+        <View key={rIdx} style={styles.keypadRow}>
+          {row.map((k, idx) => {
+            if (k === "") return <View key={idx} style={styles.keyCell} />;
+
+            const label = k === "back" ? "⌫" : k;
+            return (
+              <TouchableOpacity
+                key={idx}
+                style={styles.keyCell}
+                onPress={() => onKey(k)}
+                disabled={disabled}
+                activeOpacity={0.6}
+              >
+                <Text style={styles.keyText}>{label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function BottomButton({ label, enabled, loading, onPress, bottomInset = 0 }) {
+  return (
+    <View
+      style={[styles.bottomButtonWrap, { paddingBottom: bottomInset + 12 }]}
+    >
+      <TouchableOpacity
+        style={[
+          styles.bottomButton,
+          enabled ? styles.bottomButtonOn : styles.bottomButtonOff,
+        ]}
+        onPress={onPress}
+        disabled={!enabled || loading}
+        activeOpacity={0.85}
+      >
+        {loading ? (
+          <ActivityIndicator />
+        ) : (
+          <Text
+            style={[
+              styles.bottomButtonText,
+              enabled ? styles.bottomButtonTextOn : styles.bottomButtonTextOff,
+            ]}
+          >
+            {label}
+          </Text>
+        )}
+      </TouchableOpacity>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  title: {
-    color: "#FFFFFF",
-    fontSize: 22,
-    fontWeight: "900",
+  safe: { flex: 1, backgroundColor: "#FFFFFF" },
+  container: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 18,
+    paddingTop: 14,
+  },
+
+  bigAmount: {
+    textAlign: "center",
+    fontSize: 64,
+    fontWeight: "800",
+    color: "#000",
+    marginTop: 18,
+    marginBottom: 22,
+  },
+
+  pinTitle: {
+    textAlign: "center",
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#000",
+    marginTop: 22,
     marginBottom: 14,
   },
-  label: { color: "#B8BFC6", fontSize: 12, marginBottom: 6 },
-  input: {
-    backgroundColor: "#1A1B1E",
-    color: "#FFFFFF",
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 16,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: "#26282C",
+
+  dotsRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 14,
+    marginBottom: 18,
   },
-  btn: {
-    backgroundColor: "#00FF7F",
-    paddingVertical: 14,
-    borderRadius: 12,
+  dot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 2,
+  },
+  dotEmpty: { backgroundColor: "transparent", borderColor: "#CFCFCF" },
+  dotFilled: { backgroundColor: "#000", borderColor: "#000" },
+
+  keypadWrap: { flex: 1, justifyContent: "flex-start" },
+  keypad: { marginTop: 10 },
+  keypadRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 18,
+  },
+  keyCell: {
+    flex: 1,
     alignItems: "center",
-    marginTop: 6,
+    justifyContent: "center",
+    paddingVertical: 12,
   },
-  btnText: { color: "#000", fontWeight: "900", fontSize: 16 },
-  error: {
-    color: "#FF4C4C",
-    textAlign: "left",
-    marginBottom: 6,
+  keyText: { fontSize: 34, fontWeight: "500", color: "#000" },
+
+  bottomButtonWrap: {},
+  bottomButton: {
+    height: 58,
+    borderRadius: 29,
+    alignItems: "center",
+    justifyContent: "center",
   },
+  bottomButtonOn: { backgroundColor: "#00C853" },
+  bottomButtonOff: { backgroundColor: "#D8D8D8" },
+  bottomButtonText: { fontSize: 18, fontWeight: "700" },
+  bottomButtonTextOn: { color: "#000" },
+  bottomButtonTextOff: { color: "#9B9B9B" },
+
+  secondaryBack: { alignSelf: "center", paddingVertical: 10 },
+  secondaryBackText: { color: "#666", fontSize: 16, fontWeight: "600" },
 });

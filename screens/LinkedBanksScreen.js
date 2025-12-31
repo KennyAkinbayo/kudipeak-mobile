@@ -1,7 +1,6 @@
 // tappay/screens/LinkedBanksScreen.js
-import React, { useCallback, useEffect, useState } from "react";
-import { useNavigation } from "@react-navigation/native";
-
+import React, { useCallback, useState } from "react";
+import { useNavigation, useFocusEffect } from "@react-navigation/native"; // ✅ useFocusEffect added
 import {
   View,
   Text,
@@ -11,6 +10,7 @@ import {
   Alert,
   ScrollView,
 } from "react-native";
+
 import {
   getLinkedBanks,
   removeLinkedBank,
@@ -27,133 +27,170 @@ export default function LinkedBanksScreen() {
   const loadBanks = useCallback(async () => {
     try {
       setLoading(true);
-      const data = await getLinkedBanks(); // must return array
-      setBanks(Array.isArray(data) ? data : data?.banks || []);
+      const data = await getLinkedBanks();
+      // Support both: array response OR {banks:[...]} response
+      const list = Array.isArray(data) ? data : data?.banks;
+      setBanks(Array.isArray(list) ? list : []);
     } catch (e) {
-      console.log("Linked banks error:", e?.message || e);
-      Alert.alert("Error", "Unable to load linked banks.");
+      const status = e?.response?.status;
+
+      // ✅ If user has no linked banks yet, backend may return 404/204.
+      // Treat it as EMPTY (no alert), so empty state UI shows.
+      if (status === 404 || status === 204) {
+        setBanks([]);
+      } else {
+        console.log(
+          "Linked banks error:",
+          e?.response?.data || e?.message || e
+        );
+        Alert.alert("Error", "Unable to load linked banks.");
+      }
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => {
-    loadBanks();
-  }, [loadBanks]);
+  // ✅ useFocusEffect HERE:
+  // This runs every time the screen becomes active again (e.g., after you add a bank and navigate back)
+  useFocusEffect(
+    useCallback(() => {
+      loadBanks();
+    }, [loadBanks])
+  );
 
-  const onRemove = (bank) => {
-    Alert.alert(
-      "Remove bank?",
-      `Are you sure you want to remove ${bank.bankName || "this bank"}?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Remove",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              setRemovingId(bank.id);
-              await removeLinkedBank(bank.id);
-              setBanks((prev) => prev.filter((b) => b.id !== bank.id));
-            } catch (e) {
-              Alert.alert("Error", "Could not remove bank.");
-            } finally {
-              setRemovingId(null);
-            }
-          },
+  const onRemove = async (bank) => {
+    Alert.alert("Remove bank", `Remove ${bank?.bankName || "this bank"}?`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            setRemovingId(bank.id);
+            await removeLinkedBank(bank.id);
+            setBanks((prev) => prev.filter((b) => b.id !== bank.id));
+          } catch (e) {
+            console.log(
+              "Remove bank error:",
+              e?.response?.data || e?.message || e
+            );
+            Alert.alert("Error", "Could not remove bank.");
+          } finally {
+            setRemovingId(null);
+          }
         },
-      ]
-    );
+      },
+    ]);
   };
 
   const onSetDefault = async (bank) => {
     try {
       setSettingDefaultId(bank.id);
-      const result = await setDefaultBank(bank.id);
-      const defaultId = result?.defaultBankId || bank.id;
+
+      // If your backend supports it, this should persist.
+      // If not implemented yet, we’ll still update UI locally.
+      await setDefaultBank(bank.id);
 
       setBanks((prev) =>
         prev.map((b) => ({
           ...b,
-          isDefault: b.id === defaultId,
+          isDefault: b.id === bank.id,
         }))
       );
     } catch (e) {
-      Alert.alert("Error", "Could not set default bank.");
+      const status = e?.response?.status;
+
+      // Common case while backend default route isn’t implemented yet
+      if (status === 404) {
+        setBanks((prev) =>
+          prev.map((b) => ({
+            ...b,
+            isDefault: b.id === bank.id,
+          }))
+        );
+        Alert.alert(
+          "Default bank",
+          "Default bank is not yet enabled on the server. I set it locally for now."
+        );
+      } else {
+        console.log("Set default error:", e?.response?.data || e?.message || e);
+        Alert.alert("Error", "Could not set default bank.");
+      }
     } finally {
       setSettingDefaultId(null);
     }
   };
 
   const renderBank = (bank) => {
-    // 🔽 FIXES THE `undefined` ISSUE
-    const hasName = !!bank.accountName;
-    const hasNumber = !!bank.accountNumber || !!bank.accountNumberMasked;
+    const name = bank?.bankName || "Bank";
+    const acctLast4 = bank?.accountLast4 || bank?.last4 || "";
+    const acctMasked = acctLast4 ? `****${acctLast4}` : "";
+    const acctName = bank?.accountName || "";
+    const code = bank?.bankCode ? `(${bank.bankCode})` : "";
 
-    const numberToShow = bank.accountNumberMasked || bank.accountNumber || "";
-    const secondary =
-      hasName || hasNumber
-        ? `${hasName ? bank.accountName : ""}${
-            hasName && hasNumber ? " · " : ""
-          }${hasNumber ? numberToShow : ""}`
-        : ""; // if nothing → empty string, so we don't render "undefined"
+    const parts = [];
+    if (acctName) parts.push(acctName);
+    if (acctMasked) parts.push(acctMasked);
+
+    const secondary = parts.join(" · ");
 
     return (
       <View key={bank.id} style={styles.bankCard}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.bankName}>{bank.bankName || "Bank"}</Text>
+          <Text style={styles.bankName}>
+            {name} {code}
+          </Text>
 
-          {secondary ? <Text style={styles.bankMeta}>{secondary}</Text> : null}
-        </View>
+          {!!secondary && <Text style={styles.bankMeta}>{secondary}</Text>}
 
-        <View style={styles.bankActions}>
-          <TouchableOpacity
-            style={[
-              styles.chip,
-              bank.isDefault && styles.chipActive,
-              settingDefaultId === bank.id && { opacity: 0.6 },
-            ]}
-            onPress={() => onSetDefault(bank)}
-            disabled={settingDefaultId === bank.id}
-          >
-            {settingDefaultId === bank.id ? (
-              <ActivityIndicator color="#FFF" size="small" />
-            ) : (
-              <Text
-                style={[
-                  styles.chipText,
-                  bank.isDefault && styles.chipTextActive,
-                ]}
-              >
-                {bank.isDefault ? "Default" : "Set Default"}
-              </Text>
-            )}
-          </TouchableOpacity>
+          <View style={styles.actionsRow}>
+            <TouchableOpacity
+              style={[
+                styles.chip,
+                bank.isDefault && styles.chipActive,
+                settingDefaultId === bank.id && { opacity: 0.6 },
+              ]}
+              onPress={() => onSetDefault(bank)}
+              disabled={settingDefaultId === bank.id}
+              activeOpacity={0.85}
+            >
+              {settingDefaultId === bank.id ? (
+                <ActivityIndicator color="#FFF" size="small" />
+              ) : (
+                <Text
+                  style={[
+                    styles.chipText,
+                    bank.isDefault && styles.chipTextActive,
+                  ]}
+                >
+                  {bank.isDefault ? "Default" : "Set Default"}
+                </Text>
+              )}
+            </TouchableOpacity>
 
-          <TouchableOpacity
-            style={[
-              styles.removeBtn,
-              removingId === bank.id && { opacity: 0.6 },
-            ]}
-            onPress={() => onRemove(bank)}
-            disabled={removingId === bank.id}
-          >
-            {removingId === bank.id ? (
-              <ActivityIndicator color="#FFF" size="small" />
-            ) : (
-              <Text style={styles.removeText}>Remove</Text>
-            )}
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.removeBtn,
+                removingId === bank.id && { opacity: 0.6 },
+              ]}
+              onPress={() => onRemove(bank)}
+              disabled={removingId === bank.id}
+              activeOpacity={0.85}
+            >
+              {removingId === bank.id ? (
+                <ActivityIndicator color="#DC2626" size="small" />
+              ) : (
+                <Text style={styles.removeText}>Remove</Text>
+              )}
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
     );
   };
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={{ padding: 16 }}
-    >
+    <ScrollView style={styles.page} contentContainerStyle={{ padding: 16 }}>
       <View style={styles.headerRow}>
         <Text style={styles.title}>Linked Banks</Text>
 
@@ -167,121 +204,109 @@ export default function LinkedBanksScreen() {
       </View>
 
       {loading ? (
-        <View style={{ paddingVertical: 20 }}>
-          <ActivityIndicator color="#00C853" />
+        <View style={styles.center}>
+          <ActivityIndicator />
+          <Text style={styles.hint}>Loading banks…</Text>
         </View>
-      ) : banks.length === 0 ? (
-        <View style={{ paddingTop: 40 }}>
-          <Text style={styles.emptyTitle}>No banks linked yet</Text>
-          <Text style={styles.emptyMeta}>
-            Tap “+ Add” to link your first bank account.
-          </Text>
-        </View>
-      ) : (
+      ) : banks.length ? (
         banks.map(renderBank)
+      ) : (
+        <View style={styles.center}>
+          <Text style={styles.emptyTitle}>No banks linked yet</Text>
+          <Text style={styles.hint}>
+            Add a bank to cash out from your TapPay wallet.
+          </Text>
+
+          <TouchableOpacity
+            style={styles.primaryBtn}
+            onPress={() => navigation.navigate("AddBank")}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.primaryBtnText}>Add a bank</Text>
+          </TouchableOpacity>
+        </View>
       )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#0B0B0C",
-  },
+  page: { flex: 1, backgroundColor: "#0B0B0C" },
+
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 12,
+    marginBottom: 14,
   },
-  title: {
-    color: "#FFFFFF",
-    fontSize: 22,
-    fontWeight: "900",
-  },
+  title: { color: "#FFF", fontSize: 20, fontWeight: "900" },
+
   addBtn: {
     backgroundColor: "#00FF7F",
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 999,
+    borderRadius: 10,
   },
-  addText: {
-    color: "#000",
-    fontWeight: "800",
-    fontSize: 14,
-  },
+  addText: { color: "#000", fontWeight: "900" },
 
   bankCard: {
     backgroundColor: "#121315",
-    borderRadius: 16,
-    padding: 14,
     borderWidth: 1,
     borderColor: "#26282C",
-    marginBottom: 10,
-    flexDirection: "row",
-    alignItems: "center",
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 12,
   },
-  bankName: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "800",
-    marginBottom: 4,
-  },
-  bankMeta: {
-    color: "#9AA0A6",
-    fontSize: 12,
-  },
+  bankName: { color: "#E6E6E6", fontSize: 15, fontWeight: "800" },
+  bankMeta: { color: "#B8BFC6", marginTop: 6, fontSize: 13 },
 
-  bankActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginLeft: 10,
-    gap: 8,
-  },
+  actionsRow: { flexDirection: "row", alignItems: "center", marginTop: 12 },
+
   chip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
     borderRadius: 999,
+    backgroundColor: "#1A1B1E",
     borderWidth: 1,
-    borderColor: "#3A3D42",
-    backgroundColor: "#1C1D20",
+    borderColor: "#2B2D31",
+    marginRight: 10,
   },
   chipActive: {
     backgroundColor: "#00FF7F",
     borderColor: "#00FF7F",
   },
-  chipText: {
-    color: "#E6E6E6",
-    fontWeight: "700",
-    fontSize: 12,
-  },
-  chipTextActive: {
-    color: "#000",
-  },
+  chipText: { color: "#E5E7EB", fontWeight: "800", fontSize: 12 },
+  chipTextActive: { color: "#000" },
 
   removeBtn: {
+    paddingVertical: 9,
     paddingHorizontal: 12,
-    paddingVertical: 6,
     borderRadius: 999,
-    backgroundColor: "#D32F2F",
+    borderWidth: 1,
+    borderColor: "#3A1B1B",
+    backgroundColor: "#1A1111",
   },
-  removeText: {
-    color: "#FFFFFF",
-    fontWeight: "800",
-    fontSize: 12,
-  },
+  removeText: { color: "#DC2626", fontWeight: "800", fontSize: 12 },
 
+  center: {
+    marginTop: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   emptyTitle: {
-    color: "#FFFFFF",
+    color: "#FFF",
+    fontWeight: "900",
     fontSize: 16,
-    fontWeight: "800",
-    textAlign: "center",
-    marginBottom: 4,
+    marginBottom: 6,
   },
-  emptyMeta: {
-    color: "#9AA0A6",
-    fontSize: 13,
-    textAlign: "center",
+  hint: { color: "#9CA3AF", marginTop: 10, fontSize: 13, textAlign: "center" },
+
+  primaryBtn: {
+    backgroundColor: "#00FF7F",
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    marginTop: 16,
   },
+  primaryBtnText: { color: "#000", fontWeight: "900" },
 });

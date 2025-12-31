@@ -14,6 +14,7 @@ import {
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { getWalletBalance } from "../services/wallet";
 import { meApi } from "../services/auth";
+import { api } from "../services/api";
 
 export default function MoneyScreen() {
   const navigation = useNavigation();

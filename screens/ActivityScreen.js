@@ -1,4 +1,3 @@
-// screens/ActivityScreen.js
 import React, {
   useEffect,
   useMemo,
@@ -258,14 +257,6 @@ export default function ActivityScreen() {
     }, [loadTx, loadRequests])
   );
 
-  /*
-  useFocusEffect(
-    useCallback(() => {
-      loadTx(1, false);
-      loadRequests();
-    }, [loadTx, loadRequests])
-  );
-*/
   const onRefresh = () => {
     setRefreshing(true);
     loadTx(1, false);

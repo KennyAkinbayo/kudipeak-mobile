@@ -1,5 +1,5 @@
 // tappay/screens/SignupScreen.js
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -17,45 +17,99 @@ import { registerApi } from "../services/auth";
 
 export default function SignupScreen({ navigation }) {
   const [firstName, setFirstName] = useState("");
-  const [middleName, setMiddleName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
+
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [loading, setLoading] = useState(false);
 
+  const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
+  const cleaned = useMemo(() => {
+    const f = firstName.trim();
+    const l = lastName.trim();
+    const e = email.trim().toLowerCase();
+    return { f, l, e };
+  }, [firstName, lastName, email]);
+
+  const emailLooksValid = useMemo(() => {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned.e);
+  }, [cleaned.e]);
+
+  const passwordLooksValid = useMemo(() => password.length >= 8, [password]);
+
+  const passwordsMatch = useMemo(
+    () => password === confirm,
+    [password, confirm]
+  );
+
+  const canSubmit = useMemo(() => {
+    return (
+      !loading &&
+      cleaned.f.length > 0 &&
+      cleaned.l.length > 0 &&
+      emailLooksValid &&
+      passwordLooksValid &&
+      confirm.length > 0 &&
+      passwordsMatch
+    );
+  }, [
+    loading,
+    cleaned.f,
+    cleaned.l,
+    emailLooksValid,
+    passwordLooksValid,
+    confirm.length,
+    passwordsMatch,
+  ]);
+
   async function handleSignup() {
-    if (!firstName || !lastName || !email || !password || !confirm) {
+    if (!cleaned.f || !cleaned.l || !cleaned.e || !password || !confirm) {
       Alert.alert("Missing Fields", "Please fill out all required fields.");
       return;
     }
-    if (password !== confirm) {
+    if (!emailLooksValid) {
+      Alert.alert("Invalid Email", "Please enter a valid email address.");
+      return;
+    }
+    if (!passwordLooksValid) {
+      Alert.alert("Weak Password", "Password must be at least 8 characters.");
+      return;
+    }
+    if (!passwordsMatch) {
       Alert.alert("Password Mismatch", "Passwords do not match.");
       return;
     }
 
     try {
       setLoading(true);
+
+      // Option A (your choice): register user, then send them to Login.
+      // We do NOT go to PIN screens because register doesn't return token in your backend right now.
       await registerApi({
-        firstName,
-        middleName,
-        lastName,
-        email,
+        firstName: cleaned.f,
+        lastName: cleaned.l,
+        email: cleaned.e,
         password,
       });
 
-      Alert.alert("Success", "Account created successfully!", [
-        {
-          text: "Login",
-          onPress: () => navigation.replace("Login"),
-        },
-      ]);
+      Alert.alert(
+        "Signup Complete",
+        "Account created. Please log in to continue and set your Cash PIN.",
+        [
+          {
+            text: "OK",
+            onPress: () => navigation.replace("Login"),
+          },
+        ]
+      );
     } catch (e) {
       console.log("Registration error:", e);
-      Alert.alert("Error", e?.message || "Unable to create account.");
+      const msg =
+        e?.response?.data?.message || e?.message || "Unable to create account.";
+      Alert.alert("Error", msg);
     } finally {
       setLoading(false);
     }
@@ -64,109 +118,123 @@ export default function SignupScreen({ navigation }) {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={{ flex: 1 }}
+      style={{ flex: 1, backgroundColor: "#FFFFFF" }}
     >
       <ScrollView
         style={styles.container}
-        contentContainerStyle={styles.centeredContent}
+        contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
         <View style={{ width: "100%" }}>
-          <Text style={styles.title}>Create your TapPay account</Text>
-
-          {/* Name Fields */}
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <TextInput
-              placeholder="First Name"
-              placeholderTextColor="#A0A0A0"
-              style={[styles.input, { flex: 1 }]}
-              value={firstName}
-              onChangeText={setFirstName}
-            />
-            <TextInput
-              placeholder="Last Name"
-              placeholderTextColor="#A0A0A0"
-              style={[styles.input, { flex: 1 }]}
-              value={lastName}
-              onChangeText={setLastName}
-            />
-          </View>
+          <Text style={styles.title}>Create your account</Text>
+          <Text style={styles.subtitle}>
+            Sign up with your email. You’ll set your Cash PIN after you log in.
+          </Text>
 
           <TextInput
-            placeholder="Middle Name (optional)"
-            placeholderTextColor="#A0A0A0"
+            placeholder="First name"
+            placeholderTextColor="#8A8A8A"
             style={styles.input}
-            value={middleName}
-            onChangeText={setMiddleName}
+            value={firstName}
+            onChangeText={setFirstName}
+            editable={!loading}
+            autoCapitalize="words"
+            returnKeyType="next"
+          />
+
+          <TextInput
+            placeholder="Last name"
+            placeholderTextColor="#8A8A8A"
+            style={styles.input}
+            value={lastName}
+            onChangeText={setLastName}
+            editable={!loading}
+            autoCapitalize="words"
+            returnKeyType="next"
           />
 
           <TextInput
             placeholder="Email"
-            placeholderTextColor="#A0A0A0"
+            placeholderTextColor="#8A8A8A"
             style={styles.input}
             value={email}
             onChangeText={setEmail}
+            editable={!loading}
             autoCapitalize="none"
+            keyboardType="email-address"
+            returnKeyType="next"
           />
 
-          {/* Password */}
-          <View style={styles.passwordContainer}>
+          <View style={styles.passwordWrap}>
             <TextInput
-              placeholder="Password"
-              placeholderTextColor="#A0A0A0"
-              style={[styles.input, { paddingRight: 40 }]}
+              placeholder="Password (min 8 chars)"
+              placeholderTextColor="#8A8A8A"
+              style={[styles.input, { paddingRight: 44, marginBottom: 0 }]}
               secureTextEntry={!showPassword}
               value={password}
               onChangeText={setPassword}
+              editable={!loading}
+              autoCapitalize="none"
             />
             <TouchableOpacity
-              style={styles.eyeButton}
+              style={styles.eyeBtn}
               onPress={() => setShowPassword((p) => !p)}
+              disabled={loading}
             >
               <Ionicons
                 name={showPassword ? "eye-outline" : "eye-off-outline"}
                 size={20}
-                color="#A0A0A0"
+                color="#6B6B6B"
               />
             </TouchableOpacity>
           </View>
 
-          {/* Confirm Password */}
-          <View style={styles.passwordContainer}>
+          <View style={[styles.passwordWrap, { marginTop: 12 }]}>
             <TextInput
-              placeholder="Confirm Password"
-              placeholderTextColor="#A0A0A0"
-              style={[styles.input, { paddingRight: 40 }]}
+              placeholder="Confirm password"
+              placeholderTextColor="#8A8A8A"
+              style={[styles.input, { paddingRight: 44, marginBottom: 0 }]}
               secureTextEntry={!showConfirm}
               value={confirm}
               onChangeText={setConfirm}
+              editable={!loading}
+              autoCapitalize="none"
             />
             <TouchableOpacity
-              style={styles.eyeButton}
+              style={styles.eyeBtn}
               onPress={() => setShowConfirm((p) => !p)}
+              disabled={loading}
             >
               <Ionicons
                 name={showConfirm ? "eye-outline" : "eye-off-outline"}
                 size={20}
-                color="#A0A0A0"
+                color="#6B6B6B"
               />
             </TouchableOpacity>
           </View>
 
-          {/* Submit Button */}
+          {confirm.length > 0 && !passwordsMatch ? (
+            <Text style={styles.errorText}>Passwords do not match.</Text>
+          ) : null}
+
           <TouchableOpacity
-            style={styles.button}
+            style={[styles.button, !canSubmit && styles.buttonDisabled]}
             onPress={handleSignup}
-            disabled={loading}
+            disabled={!canSubmit}
+            activeOpacity={0.9}
           >
             {loading ? (
               <ActivityIndicator color="#000" />
             ) : (
-              <Text style={styles.buttonText}>Create Account</Text>
+              <Text style={styles.buttonText}>Create account</Text>
             )}
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={() => navigation.replace("Login")}>
+          <TouchableOpacity
+            onPress={() => navigation.replace("Login")}
+            disabled={loading}
+            style={{ marginTop: 16 }}
+          >
             <Text style={styles.link}>Already have an account? Log in</Text>
           </TouchableOpacity>
         </View>
@@ -178,59 +246,70 @@ export default function SignupScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#0B0B0C",
+    backgroundColor: "#FFFFFF",
   },
-
-  // 👇 keeps the form vertically centered
-  centeredContent: {
+  content: {
     flexGrow: 1,
     justifyContent: "center",
     padding: 20,
   },
-
   title: {
-    color: "#FFFFFF",
-    fontSize: 22,
-    fontWeight: "bold",
-    textAlign: "center",
-    marginBottom: 20,
+    color: "#000",
+    fontSize: 30,
+    fontWeight: "800",
+    marginBottom: 6,
+  },
+  subtitle: {
+    color: "#444",
+    fontSize: 14,
+    marginBottom: 18,
+    lineHeight: 18,
   },
   input: {
-    backgroundColor: "#121315",
-    padding: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#2A2D31",
-    marginBottom: 12,
-    color: "#fff",
-  },
-  button: {
-    backgroundColor: "#00FF7F",
+    backgroundColor: "#F2F2F2",
     paddingVertical: 14,
-    borderRadius: 12,
-    marginTop: 10,
-  },
-  buttonText: {
-    color: "#000",
-    textAlign: "center",
-    fontSize: 16,
-    fontWeight: "bold",
-  },
-  link: {
-    color: "#00FF7F",
-    textAlign: "center",
-    marginTop: 16,
-    fontSize: 14,
-  },
-  passwordContainer: {
-    position: "relative",
+    paddingHorizontal: 14,
+    borderRadius: 14,
     marginBottom: 12,
+    color: "#000",
+    fontSize: 16,
   },
-  eyeButton: {
+  passwordWrap: {
+    position: "relative",
+  },
+  eyeBtn: {
     position: "absolute",
-    right: 16,
+    right: 14,
     top: 0,
     bottom: 0,
     justifyContent: "center",
+  },
+  errorText: {
+    color: "#B00020",
+    marginTop: 10,
+    fontSize: 13,
+  },
+  button: {
+    backgroundColor: "#00C853",
+    paddingVertical: 16,
+    borderRadius: 999,
+    marginTop: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  buttonDisabled: {
+    backgroundColor: "#E5E5E5",
+  },
+  buttonText: {
+    color: "#000",
+    fontSize: 16,
+    fontWeight: "800",
+  },
+  link: {
+    color: "#000",
+    textAlign: "center",
+    fontSize: 14,
+    fontWeight: "600",
+    textDecorationLine: "underline",
   },
 });

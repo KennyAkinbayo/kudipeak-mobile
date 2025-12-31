@@ -13,7 +13,9 @@ import {
   Alert,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+
 import { loginApi, saveToken } from "../services/auth";
+import { getPinStatus } from "../services/security";
 
 export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState("");
@@ -29,12 +31,40 @@ export default function LoginScreen({ navigation }) {
 
     try {
       setLoading(true);
+
+      // 1) login
       const data = await loginApi({ email, password });
+
+      // 2) store token
       await saveToken(data?.token);
-      navigation.replace("MainTabs");
+
+      // 3) check PIN status (no duplication)
+      let hasPin = true;
+      try {
+        hasPin = await getPinStatus(); // ✅ returns boolean
+      } catch (e) {
+        console.log("PIN status check failed:", e?.message || e);
+        // allow access in dev if pin-status fails
+        hasPin = true;
+      }
+
+      // 4) route
+      if (!hasPin) {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: "PinManagement", params: { next: "MainTabs" } }],
+        });
+      } else {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: "MainTabs" }],
+        });
+      }
     } catch (e) {
-      console.log("Login error:", e);
-      Alert.alert("Error", e?.message || "Unable to login.");
+      console.log("Login error:", e?.response?.data || e?.message || e);
+      const msg =
+        e?.response?.data?.message || e?.message || "Unable to login.";
+      Alert.alert("Error", msg);
     } finally {
       setLoading(false);
     }
@@ -60,22 +90,25 @@ export default function LoginScreen({ navigation }) {
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
+            keyboardType="email-address"
+            editable={!loading}
           />
 
-          {/* Password */}
           <View style={styles.passwordContainer}>
             <TextInput
               placeholder="Password"
               placeholderTextColor="#A0A0A0"
-              style={[styles.input, { paddingRight: 40 }]}
+              style={[styles.input, { paddingRight: 40, marginBottom: 0 }]}
               secureTextEntry={!showPassword}
               value={password}
               onChangeText={setPassword}
+              editable={!loading}
             />
 
             <TouchableOpacity
               style={styles.eyeButton}
               onPress={() => setShowPassword((p) => !p)}
+              disabled={loading}
             >
               <Ionicons
                 name={showPassword ? "eye-outline" : "eye-off-outline"}
@@ -86,9 +119,10 @@ export default function LoginScreen({ navigation }) {
           </View>
 
           <TouchableOpacity
-            style={styles.button}
+            style={[styles.button, loading && { opacity: 0.7 }]}
             onPress={handleLogin}
             disabled={loading}
+            activeOpacity={0.9}
           >
             {loading ? (
               <ActivityIndicator color="#000" />
@@ -97,7 +131,10 @@ export default function LoginScreen({ navigation }) {
             )}
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={() => navigation.replace("Signup")}>
+          <TouchableOpacity
+            onPress={() => navigation.replace("Signup")}
+            disabled={loading}
+          >
             <Text style={styles.link}>Don’t have an account? Sign Up</Text>
           </TouchableOpacity>
         </View>
@@ -107,18 +144,8 @@ export default function LoginScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#0B0B0C",
-  },
-
-  // 👇 THIS keeps the whole form perfectly centered again
-  centeredContent: {
-    flexGrow: 1,
-    justifyContent: "center",
-    padding: 20,
-  },
-
+  container: { flex: 1, backgroundColor: "#0B0B0C" },
+  centeredContent: { flexGrow: 1, justifyContent: "center", padding: 20 },
   title: {
     color: "#FFFFFF",
     fontSize: 22,
@@ -130,39 +157,29 @@ const styles = StyleSheet.create({
     backgroundColor: "#121315",
     padding: 14,
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#2A2D31",
-    marginBottom: 12,
-    color: "#fff",
+    marginBottom: 14,
+    color: "#FFFFFF",
   },
-  button: {
-    backgroundColor: "#00FF7F",
-    paddingVertical: 14,
-    borderRadius: 12,
-    marginTop: 10,
-  },
-  buttonText: {
-    color: "#000",
-    textAlign: "center",
-    fontSize: 16,
-    fontWeight: "bold",
-  },
-  link: {
-    color: "#00FF7F",
-    textAlign: "center",
-    marginTop: 16,
-    fontSize: 14,
-  },
-
-  passwordContainer: {
-    position: "relative",
-    marginBottom: 12,
-  },
+  passwordContainer: { position: "relative", marginBottom: 14 },
   eyeButton: {
     position: "absolute",
-    right: 16,
+    right: 14,
     top: 0,
     bottom: 0,
     justifyContent: "center",
+  },
+  button: {
+    backgroundColor: "#00FF7F",
+    padding: 14,
+    borderRadius: 999,
+    alignItems: "center",
+    marginTop: 8,
+  },
+  buttonText: { color: "#000", fontWeight: "bold", fontSize: 16 },
+  link: {
+    color: "#FFFFFF",
+    textAlign: "center",
+    marginTop: 16,
+    textDecorationLine: "underline",
   },
 });

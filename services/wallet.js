@@ -22,12 +22,22 @@ export async function fundWallet({ amount, note }) {
 }
 
 /**
- * (Optional) Cash out helper if you want it here too.
- * export async function withdraw({ amount, pin, note }) {
- *   const res = await api.post("/api/wallet/withdraw", { amount, pin, note });
- *   return res.data;
- * }
+ * CASH OUT (withdraw)
+ * body: { amount:number, note?:string, pin?:string }
+ * returns: { message, newBalance? }
  */
+export async function withdraw({ amount, note, pin }) {
+  const res = await api.post("/api/wallet/withdraw", { amount, note, pin });
+  return res.data;
+}
+
+/**
+ * Get current user (from auth service)
+ * We rely on this to know: requirePin / hasPin (or pinSet)
+ */
+export async function getMe() {
+  return meApi(); // should return something like { id, email, requirePin, hasPin, ... }
+}
 
 /**
  * Normalize a single transaction relative to the current user id.
@@ -97,10 +107,10 @@ function normalizeTx(tx, myId) {
     ? -baseAmount
     : baseAmount;
 
-  // Friendly name for “fund”
   const isFund =
     rawType === "fund" ||
     /manual wallet funding|fund(ed)?/i.test(String(tx.description || ""));
+
   const niceName =
     tx.counterpartyName ??
     tx.name ??

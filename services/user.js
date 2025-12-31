@@ -33,6 +33,28 @@ export async function updateNameSplit({ firstName, middleName, lastName }) {
 }
 
 /**
+ * 🔹 Update email
+ * PUT /api/auth/me
+ *
+ * NOTE: Backend must accept { email } and enforce uniqueness.
+ * If it returns 409 or message like "email already in use", the UI will show it.
+ */
+export async function updateEmail({ email, firstName, middleName, lastName }) {
+  const cleanEmail = String(email || "")
+    .trim()
+    .toLowerCase();
+
+  const res = await api.put("/api/auth/me", {
+    email: cleanEmail,
+    firstName: String(firstName || "").trim(),
+    middleName: middleName ? String(middleName).trim() : null,
+    lastName: String(lastName || "").trim(),
+  });
+
+  return res.data;
+}
+
+/**
  * 🔹 Check handle (CashTag) availability
  * GET /api/user/handle/check?handle=...
  */

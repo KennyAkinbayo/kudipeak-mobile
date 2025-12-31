@@ -1,5 +1,6 @@
 // screens/ProfileScreen.js
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useCallback } from "react";
+import { useFocusEffect } from "@react-navigation/native";
 import {
   View,
   Text,
@@ -20,6 +21,7 @@ export default function ProfileScreen({ navigation }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [cashTag, setCashTag] = useState("");
 
   const [photoUrl, setPhotoUrl] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -42,19 +44,34 @@ export default function ProfileScreen({ navigation }) {
       if (me?.email) setEmail(me.email);
       if (me?.phone) setPhone(me.phone);
 
-      // ✅ this is the key for persistence:
+      // ✅ photo persistence
       setPhotoUrl(me?.photoUrl || null);
+
+      // ✅ cashtag: prefer server value, else fallback to $ + email prefix
+      const serverTag =
+        me?.cashTag || me?.cashtag || me?.handle || me?.username || "";
+      if (serverTag) {
+        setCashTag(serverTag.startsWith("$") ? serverTag : `$${serverTag}`);
+      } else if (me?.email) {
+        const base = me.email.split("@")[0] || "";
+        const safe = base.replace(/[^a-zA-Z0-9_]/g, "");
+        setCashTag(safe ? `$${safe}` : "");
+      } else {
+        setCashTag("");
+      }
     } catch (e) {
       console.log("Failed to load profile:", e?.message ?? e);
     }
   }
 
-  useEffect(() => {
-    loadMe();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      loadMe(); // ✅ refresh profile every time screen becomes active
+    }, [])
+  );
 
   const initials = useMemo(() => {
-    const base = name || email;
+    const base = name || email || "U";
     if (!base) return "";
     return base
       .split(" ")
@@ -88,8 +105,13 @@ export default function ProfileScreen({ navigation }) {
     );
   };
 
-  const goBackToMoney = () => {
-    const parent = navigation.getParent();
+  // ✅ X behavior: close if possible, otherwise fallback to Money tab
+  const closeScreen = () => {
+    if (navigation.canGoBack?.() && navigation.canGoBack()) {
+      navigation.goBack();
+      return;
+    }
+    const parent = navigation.getParent?.();
     if (parent) parent.navigate("Money");
   };
 
@@ -156,7 +178,7 @@ export default function ProfileScreen({ navigation }) {
       }
 
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"], // ✅ fixes deprecation warning
+        mediaTypes: ["images"],
         allowsEditing: true,
         aspect: [1, 1],
         quality: 0.9,
@@ -168,11 +190,8 @@ export default function ProfileScreen({ navigation }) {
       if (!uri) return;
 
       setUploading(true);
-      const res = await uploadProfilePhoto(uri); // expects { photoUrl }
+      const res = await uploadProfilePhoto(uri);
       if (res?.photoUrl) setPhotoUrl(res.photoUrl);
-
-      // Optional: refresh profile from server
-      // await loadMe();
     } catch (e) {
       const msg = e?.response?.data?.error || e?.message || "Upload failed.";
       Alert.alert("Error", msg);
@@ -186,7 +205,7 @@ export default function ProfileScreen({ navigation }) {
       <View style={styles.container}>
         <View style={styles.topBar}>
           <TouchableOpacity
-            onPress={goBackToMoney}
+            onPress={closeScreen}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             <Text style={styles.closeText}>✕</Text>
@@ -227,10 +246,23 @@ export default function ProfileScreen({ navigation }) {
 
             <View style={{ flexShrink: 1 }}>
               <Text style={styles.name}>{name}</Text>
-              {!!email && <Text style={styles.meta}>{email}</Text>}
+
+              {/* ✅ Email + Cashtag “pill/card” */}
+              {(!!email || !!cashTag) && (
+                <View style={styles.identityCard}>
+                  {!!email && <Text style={styles.identityText}>{email}</Text>}
+                  {!!cashTag && (
+                    <Text style={styles.cashTagText}>{cashTag}</Text>
+                  )}
+                </View>
+              )}
+
               {!!phone && <Text style={styles.meta}>{phone}</Text>}
             </View>
           </View>
+
+          {/* ✅ Divider before section title */}
+          <View style={styles.sectionDivider} />
 
           <Text style={styles.sectionTitle}>Account &amp; settings</Text>
 
@@ -298,7 +330,7 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   scrollContent: { paddingBottom: 24 },
 
-  header: { flexDirection: "row", alignItems: "center", marginBottom: 24 },
+  header: { flexDirection: "row", alignItems: "center", marginBottom: 16 },
   avatarWrapper: { marginRight: 16 },
   avatarCircle: {
     width: 64,
@@ -324,10 +356,37 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
 
-  name: { color: "#000000", fontSize: 20, fontWeight: "700", marginBottom: 2 },
+  name: { color: "#000000", fontSize: 25, fontWeight: "700", marginBottom: 8 },
   meta: { color: "#6B7280", fontSize: 13 },
 
-  sectionTitle: { color: "#6B7280", fontSize: 13, marginBottom: 8 },
+  // ✅ pill/card like Cash App
+  identityCard: {
+    alignSelf: "flex-start",
+    backgroundColor: "#f7f4f0ff", // brown-ish
+    borderRadius: 14,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  identityText: { color: "#111827", fontSize: 12, fontWeight: "600" },
+  cashTagText: {
+    color: "#111827",
+    fontSize: 12,
+    fontWeight: "800",
+    marginTop: 2,
+  },
+
+  sectionDivider: {
+    height: 1,
+    backgroundColor: "#E5E7EB",
+    marginBottom: 16,
+  },
+
+  sectionTitle: {
+    color: "#000000",
+    fontSize: 25,
+    fontWeight: "700",
+    marginBottom: 8,
+  },
   rowsContainer: { backgroundColor: "#FFFFFF" },
 
   row: {

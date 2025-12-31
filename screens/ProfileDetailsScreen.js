@@ -17,10 +17,10 @@ import {
   updateNameSplit,
   checkHandleAvailability,
   updateHandle,
+  updateEmail,
 } from "../services/user";
 
 export default function ProfileDetailsScreen() {
-  // remote data snapshot (for dirty checks)
   const [initial, setInitial] = useState(null);
 
   // editable fields
@@ -33,7 +33,7 @@ export default function ProfileDetailsScreen() {
   // ui state
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [handleStatus, setHandleStatus] = useState(null); // 'ok' | 'taken' | 'historical' | 'invalid' | 'same' | 'revert'
+  const [handleStatus, setHandleStatus] = useState(null);
 
   const normalizeHandle = (v = "") =>
     String(v)
@@ -41,14 +41,28 @@ export default function ProfileDetailsScreen() {
       .replace(/^[@$]+/, "")
       .toLowerCase();
 
+  const normalizeEmail = (v = "") =>
+    String(v || "")
+      .trim()
+      .toLowerCase();
+
+  const isValidEmail = (v = "") => {
+    const x = normalizeEmail(v);
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x);
+  };
+
   const load = useCallback(async () => {
     try {
       setLoading(true);
-      const me = await getMeUser(); // /api/user/me
-      // me: { email, handle, firstName, middleName, lastName, ... }
+      const me = await getMeUser(); // { email, handle, ... }
+
       setInitial(me);
       setEmail(me?.email || "");
-      setHandle(me?.handle || "");
+
+      // ✅ populate handle reliably (supports different backend keys)
+      const h = me?.handle ?? me?.cashTag ?? me?.cashtag ?? "";
+      setHandle(h || "");
+
       setFirst(me?.firstName || "");
       setMiddle(me?.middleName || "");
       setLast(me?.lastName || "");
@@ -64,25 +78,32 @@ export default function ProfileDetailsScreen() {
     load();
   }, [load]);
 
-  // Live handle availability check (debounced-ish)
+  // Live handle availability check
   useEffect(() => {
     let mounted = true;
     (async () => {
       if (!initial) return;
+
       const current = normalizeHandle(handle);
-      const initialCurrent = normalizeHandle(initial.handle || "");
+      const initialCurrent = normalizeHandle(
+        initial.handle ?? initial.cashTag ?? initial.cashtag ?? ""
+      );
+
+      // ✅ If handle is empty, don't validate (MVP)
       if (!current) {
         setHandleStatus(null);
         return;
       }
+
       if (current === initialCurrent) {
         setHandleStatus("same");
         return;
       }
+
       try {
         const res = await checkHandleAvailability(current);
-        // API returns { ok: boolean, reason?: 'revert'|'historical'|'taken'|'invalid'|'same' }
         if (!mounted) return;
+
         if (res.ok) {
           setHandleStatus(res.reason === "revert" ? "revert" : "ok");
         } else {
@@ -92,25 +113,45 @@ export default function ProfileDetailsScreen() {
         if (mounted) setHandleStatus(null);
       }
     })();
+
     return () => {
       mounted = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [handle, initial?.handle]);
+  }, [handle, initial?.handle, initial?.cashTag, initial?.cashtag]);
 
   const dirty = useMemo(() => {
     if (!initial) return false;
+
+    const e = normalizeEmail(email);
+    const e0 = normalizeEmail(initial.email || "");
+
     const h = normalizeHandle(handle);
-    const h0 = normalizeHandle(initial.handle || "");
+    const h0 = normalizeHandle(
+      initial.handle ?? initial.cashTag ?? initial.cashtag ?? ""
+    );
+
     return (
+      e !== e0 ||
       h !== h0 ||
       (firstName || "") !== (initial.firstName || "") ||
       (middleName || "") !== (initial.middleName || "") ||
       (lastName || "") !== (initial.lastName || "")
     );
-  }, [initial, handle, firstName, middleName, lastName]);
+  }, [initial, email, handle, firstName, middleName, lastName]);
 
   const validate = () => {
+    // ✅ Email required + valid
+    if (!normalizeEmail(email)) {
+      Alert.alert("Missing email", "Please enter your email.");
+      return false;
+    }
+    if (!isValidEmail(email)) {
+      Alert.alert("Invalid email", "Please enter a valid email address.");
+      return false;
+    }
+
+    // Names required
     if (!firstName.trim()) {
       Alert.alert("Missing first name", "Please enter your first name.");
       return false;
@@ -119,14 +160,34 @@ export default function ProfileDetailsScreen() {
       Alert.alert("Missing last name", "Please enter your last name.");
       return false;
     }
-    const h = normalizeHandle(handle);
-    if (!/^[a-z0-9._-]{3,20}$/.test(h)) {
+
+    // ✅ Only validate CashTag if user is CHANGING it (or entering one)
+    if (!initial) return true;
+
+    const nextHandle = normalizeHandle(handle);
+    const curHandle = normalizeHandle(
+      initial.handle ?? initial.cashTag ?? initial.cashtag ?? ""
+    );
+
+    const handleIsChanging = nextHandle !== curHandle;
+
+    // If it's not changing, don’t block save
+    if (!handleIsChanging) return true;
+
+    // If user is changing it, require a valid format (and not empty)
+    if (!nextHandle) {
+      Alert.alert("Invalid CashTag", "CashTag cannot be empty.");
+      return false;
+    }
+
+    if (!/^[a-z0-9._-]{3,20}$/.test(nextHandle)) {
       Alert.alert(
         "Invalid CashTag",
         "Use 3–20 characters: letters, numbers, dot, underscore, or hyphen."
       );
       return false;
     }
+
     if (
       handleStatus &&
       ["taken", "historical", "invalid"].includes(handleStatus)
@@ -139,6 +200,7 @@ export default function ProfileDetailsScreen() {
       Alert.alert("CashTag not available", map[handleStatus]);
       return false;
     }
+
     return true;
   };
 
@@ -149,6 +211,20 @@ export default function ProfileDetailsScreen() {
     const updates = [];
     try {
       setSaving(true);
+
+      // 0) Email (only if changed)
+      const e = normalizeEmail(email);
+      const e0 = normalizeEmail(initial.email || "");
+      if (e !== e0) {
+        await updateEmail({
+          email: e,
+          firstName,
+          middleName,
+          lastName,
+        });
+
+        updates.push("Email");
+      }
 
       // 1) Names (only if changed)
       if (
@@ -166,7 +242,9 @@ export default function ProfileDetailsScreen() {
 
       // 2) Handle (only if changed)
       const nextHandle = normalizeHandle(handle);
-      const curHandle = normalizeHandle(initial.handle || "");
+      const curHandle = normalizeHandle(
+        initial.handle ?? initial.cashTag ?? initial.cashtag ?? ""
+      );
       if (nextHandle !== curHandle) {
         await updateHandle(nextHandle);
         updates.push("CashTag");
@@ -179,11 +257,24 @@ export default function ProfileDetailsScreen() {
         Alert.alert("No changes", "There was nothing to update.");
       }
     } catch (e) {
-      const msg =
-        e?.response?.data?.error ||
-        e?.message ||
-        "Failed to save your changes.";
-      Alert.alert("Error", msg);
+      const status = e?.response?.status;
+      const rawMsg = e?.response?.data?.error || e?.message || "";
+      const msgLower = String(rawMsg).toLowerCase();
+
+      // ✅ Email taken detection
+      if (
+        status === 409 ||
+        (msgLower.includes("email") &&
+          (msgLower.includes("already") ||
+            msgLower.includes("in use") ||
+            msgLower.includes("exists") ||
+            msgLower.includes("taken")))
+      ) {
+        Alert.alert("Email not available", "That email is already in use.");
+        return;
+      }
+
+      Alert.alert("Error", rawMsg || "Failed to save your changes.");
     } finally {
       setSaving(false);
     }
@@ -191,10 +282,11 @@ export default function ProfileDetailsScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: "#0B0B0C" }}
+      style={styles.page}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView contentContainerStyle={styles.container}>
+        {/* Optional: remove duplicate title if header already says Personal Info */}
         <Text style={styles.title}>Personal Info</Text>
 
         {loading ? (
@@ -203,17 +295,19 @@ export default function ProfileDetailsScreen() {
           </View>
         ) : (
           <>
-            {/* EMAIL (read-only) */}
             <Text style={styles.label}>Email</Text>
             <TextInput
-              style={[styles.input, styles.inputDisabled]}
+              style={styles.input}
               value={email}
-              editable={false}
-              placeholder="kehinde@example.com"
-              placeholderTextColor="#8B939E"
+              onChangeText={setEmail}
+              editable={!saving}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              placeholder="you@example.com"
+              placeholderTextColor="#9CA3AF"
             />
 
-            {/* HANDLE */}
             <Text style={styles.label}>CashTag (handle)</Text>
             <View style={styles.handleRow}>
               <Text style={styles.handleAt}>@</Text>
@@ -223,16 +317,18 @@ export default function ProfileDetailsScreen() {
                 onChangeText={setHandle}
                 autoCapitalize="none"
                 autoCorrect={false}
+                editable={!saving}
                 placeholder="yourtag"
-                placeholderTextColor="#8B939E"
+                placeholderTextColor="#9CA3AF"
                 maxLength={20}
               />
             </View>
+
             {handleStatus === "ok" && (
-              <Text style={[styles.meta, { color: "#66FFA6" }]}>Available</Text>
+              <Text style={[styles.meta, { color: "#059669" }]}>Available</Text>
             )}
             {handleStatus === "revert" && (
-              <Text style={[styles.meta, { color: "#66FFA6" }]}>
+              <Text style={[styles.meta, { color: "#059669" }]}>
                 Available (this was your previous tag)
               </Text>
             )}
@@ -240,30 +336,30 @@ export default function ProfileDetailsScreen() {
               <Text style={styles.meta}>Unchanged</Text>
             )}
             {handleStatus === "taken" && (
-              <Text style={[styles.meta, { color: "#FF6B6B" }]}>
+              <Text style={[styles.meta, { color: "#DC2626" }]}>
                 Already taken
               </Text>
             )}
             {handleStatus === "historical" && (
-              <Text style={[styles.meta, { color: "#FFB74D" }]}>
-                Reserved (used by another account before)
+              <Text style={[styles.meta, { color: "#B45309" }]}>
+                Reserved (used before)
               </Text>
             )}
             {handleStatus === "invalid" && (
-              <Text style={[styles.meta, { color: "#FF6B6B" }]}>
+              <Text style={[styles.meta, { color: "#DC2626" }]}>
                 Invalid format
               </Text>
             )}
 
-            {/* NAMES */}
             <Text style={styles.label}>First name</Text>
             <TextInput
               style={styles.input}
               value={firstName}
               onChangeText={setFirst}
               placeholder="First name"
-              placeholderTextColor="#8B939E"
+              placeholderTextColor="#9CA3AF"
               autoCapitalize="words"
+              editable={!saving}
             />
 
             <Text style={styles.label}>Middle name (optional)</Text>
@@ -272,8 +368,9 @@ export default function ProfileDetailsScreen() {
               value={middleName}
               onChangeText={setMiddle}
               placeholder="Middle name"
-              placeholderTextColor="#8B939E"
+              placeholderTextColor="#9CA3AF"
               autoCapitalize="words"
+              editable={!saving}
             />
 
             <Text style={styles.label}>Last name</Text>
@@ -282,17 +379,17 @@ export default function ProfileDetailsScreen() {
               value={lastName}
               onChangeText={setLast}
               placeholder="Last name"
-              placeholderTextColor="#8B939E"
+              placeholderTextColor="#9CA3AF"
               autoCapitalize="words"
+              editable={!saving}
             />
 
-            {/* Phone / Address placeholders (disabled for now) */}
             <Text style={styles.label}>Phone (coming soon)</Text>
             <TextInput
               style={[styles.input, styles.inputDisabled]}
               editable={false}
               placeholder="Not set"
-              placeholderTextColor="#8B939E"
+              placeholderTextColor="#9CA3AF"
             />
 
             <Text style={styles.label}>Address (coming soon)</Text>
@@ -300,7 +397,7 @@ export default function ProfileDetailsScreen() {
               style={[styles.input, styles.textarea, styles.inputDisabled]}
               editable={false}
               placeholder="Not set"
-              placeholderTextColor="#8B939E"
+              placeholderTextColor="#9CA3AF"
               multiline
             />
 
@@ -311,7 +408,7 @@ export default function ProfileDetailsScreen() {
               activeOpacity={0.85}
             >
               {saving ? (
-                <ActivityIndicator color="#000" />
+                <ActivityIndicator color="#fff" />
               ) : (
                 <Text style={styles.saveText}>Save Changes</Text>
               )}
@@ -324,33 +421,34 @@ export default function ProfileDetailsScreen() {
 }
 
 const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: "#FFFFFF" },
   container: { padding: 16 },
-  title: { color: "#FFF", fontSize: 20, fontWeight: "900", marginBottom: 12 },
+  title: {
+    color: "#111827",
+    fontSize: 20,
+    fontWeight: "900",
+    marginBottom: 12,
+  },
 
-  label: { color: "#B8BFC6", fontSize: 12, marginBottom: 6, marginTop: 8 },
-  meta: { color: "#9AA0A6", fontSize: 12, marginTop: 4 },
+  label: { color: "#6B7280", fontSize: 12, marginBottom: 6, marginTop: 8 },
+  meta: { color: "#6B7280", fontSize: 12, marginTop: 4 },
 
   input: {
-    backgroundColor: "#1A1B1E",
-    color: "#FFFFFF",
+    backgroundColor: "#F3F4F6",
+    color: "#111827",
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 16,
     borderWidth: 1,
-    borderColor: "#26282C",
+    borderColor: "#E5E7EB",
   },
-  inputDisabled: {
-    opacity: 0.7,
-  },
+  inputDisabled: { opacity: 0.7 },
   textarea: { height: 90, textAlignVertical: "top" },
 
-  handleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
+  handleRow: { flexDirection: "row", alignItems: "center" },
   handleAt: {
-    color: "#9AA0A6",
+    color: "#6B7280",
     marginRight: 6,
     fontWeight: "900",
     fontSize: 16,
@@ -358,11 +456,11 @@ const styles = StyleSheet.create({
   handleInput: { flex: 1 },
 
   saveBtn: {
-    backgroundColor: "#00FF7F",
+    backgroundColor: "#00C853",
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: "center",
     marginTop: 14,
   },
-  saveText: { color: "#000", fontWeight: "900", fontSize: 16 },
+  saveText: { color: "#FFFFFF", fontWeight: "900", fontSize: 16 },
 });

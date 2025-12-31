@@ -4,6 +4,7 @@ import AuthStack from "./AuthStack";
 import MainTabs from "./MainTabs";
 
 // 👇 add these new imports
+
 import PinManagementScreen from "../screens/PinManagementScreen";
 import SendMoneyScreen from "../screens/SendMoneyScreen";
 import WithdrawScreen from "../screens/WithdrawScreen";
@@ -19,6 +20,8 @@ import HelpSupportScreen from "../screens/HelpSupportScreen";
 import AboutScreen from "../screens/AboutScreen";
 import YourDevicesScreen from "../screens/YourDevicesScreen"; // ⬅️ ADD THIS
 import TransactionDetailScreen from "../screens/TransactionDetailScreen";
+import PrivacyPolicyScreen from "../screens/PrivacyPolicyScreen";
+import TermsOfServiceScreen from "../screens/TermsOfServiceScreen";
 
 const Stack = createNativeStackNavigator();
 
@@ -104,6 +107,18 @@ export default function RootNavigator() {
         component={AboutScreen}
         options={{ headerShown: true, title: "About TapPay" }}
       />
+      <Stack.Screen
+        name="PrivacyPolicy"
+        component={PrivacyPolicyScreen}
+        options={{ headerShown: true, title: "Privacy Policy" }}
+      />
+
+      <Stack.Screen
+        name="TermsOfService"
+        component={TermsOfServiceScreen}
+        options={{ headerShown: true, title: "Terms of Service" }}
+      />
+
       <Stack.Screen
         name="YourDevices"
         component={YourDevicesScreen}
