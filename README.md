@@ -1,9 +1,11 @@
-# 🟢 TapPay Mobile App (React Native)
+# KudiPeak Mobile App (React Native)
 
-A cross-platform mobile client for the **TapPay Fintech Wallet Platform**, built with **React Native**, **Expo**, **React Navigation**, **Axios**, and a clean modular architecture.  
-Designed for fast, secure wallet operations including transfers, requests, linked banks, and user profiles.
+KudiPeak Mobile is the cross-platform mobile client for the KudiPeak fintech wallet platform.
+It is built with React Native and Expo, and designed to support secure, fast, and intuitive
+wallet operations including transfers, requests, linked banks, and user profile management.
 
-This app connects directly to the TapPay Backend API and shares UI patterns with the TapPay Web client.
+The application communicates with the KudiPeak Backend API and shares core domain logic
+and UI patterns with the KudiPeak Web client.
 
 ---
 
@@ -11,25 +13,24 @@ This app connects directly to the TapPay Backend API and shares UI patterns with
 
 ### 🔐 Authentication & User Session
 
-- Login & logout flow
+- User registration, login, and logout
 - JWT-based authentication via Axios
-- Auto-redirect for authenticated users
-- Protected screens
-- PIN-based security for sensitive actions
+- Protected routes and session persistence
+- PIN-based verification for sensitive actions
 
-### 🏦 Wallet & Money Features
+### 🏦 Wallet & Transactions
 
-- View wallet balance
-- Send money
-- Request money
-- Transaction history (filtered)
+- Wallet balance overview
+- Send and request money
+- Transaction history with filtering
 - Recent recipients handling
 
-### 📱 UI & Navigation
+### 📱 Navigation & UI
 
-- Modern mobile UI with React Native
-- Smooth transitions via React Navigation
-- Menu screens:
+- Modern, mobile-first UI built with React Native
+- Stack and tab navigation using React Navigation
+- Core screens including:
+  - Dashboard
   - Profile
   - Linked Banks
   - Settings
@@ -40,17 +41,17 @@ This app connects directly to the TapPay Backend API and shares UI patterns with
 
 ### 👤 Profile & Security
 
-- Update user information
-- View & edit cashtag handle
-- Linked Devices screen
+- User profile management
+- Cashtag / handle configuration
+- Linked devices screen
 - Notification preferences
-- Appearance / Light/Dark mode toggle (UI ready)
+- Light / dark mode UI support
 
 ### 💳 Linked Banks
 
-- Linked bank accounts screen
-- Cash-out / funding UI placeholders
-- Ready for Paystack/Flutterwave integration
+- Linked bank accounts management
+- Cash-out and wallet funding UI flows
+- Architecture ready for Paystack / Flutterwave integration
 
 ---
 
@@ -59,24 +60,24 @@ This app connects directly to the TapPay Backend API and shares UI patterns with
 | Area        | Technology                                    |
 | ----------- | --------------------------------------------- |
 | Framework   | React Native                                  |
+| Platform    | Android / iOS                                 |
 | Navigation  | React Navigation                              |
 | HTTP Client | Axios                                         |
 | Animations  | React Native Reanimated / default transitions |
 | Icons       | Ionicons / React Native Vector Icons          |
-| API Layer   | Modular API services                          |
-| State       | Local state + hooks                           |
-| Platform    | Android / iOS                                 |
+| State       | React Hooks / local state                     |
+| API Layer   | Modular service-based API abstraction         |
 
 ---
 
 ## 📁 Project Structure
 
 ```text
-tappay/
+kudipeak-mobile/
 │
-├── App.js                            # App root
+├── App.js
 ├── navigation/
-│   └── RootNavigator.js              # Main app navigation
+│   └── RootNavigator.js
 │
 ├── screens/
 │   ├── DashboardScreen.js
@@ -96,11 +97,10 @@ tappay/
 │   └── ...
 │
 ├── services/
-│   └── notifications.js              # Notification handlers
+│   └── notifications.js
 │
-├── theme/                            # Theme + style configuration
-│
-├── assets/                           # Images / fonts
-├── .env.example                      # Environment variable template
+├── theme/
+├── assets/
+├── .env.example
 └── README.md
 ```
