@@ -7,8 +7,11 @@ import React, {
   useEffect,
 } from "react";
 import { Appearance } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const ThemeContext = createContext(null);
+
+const STORAGE_KEY = "tappay.theme.v1";
 
 const ACCENT_COLORS = {
   green: "#00FF7F",
@@ -35,7 +38,6 @@ function buildColors(mode, accentKey) {
     };
   }
 
-  // dark mode (default)
   return {
     mode: "dark",
     accent,
@@ -53,39 +55,80 @@ function buildColors(mode, accentKey) {
 
 export function ThemeProvider({ children }) {
   const systemScheme = Appearance.getColorScheme();
-  const defaultMode = systemScheme === "light" ? "light" : "dark";
+  const systemDefaultMode = systemScheme === "light" ? "light" : "dark";
 
-  const [mode, setMode] = useState(defaultMode); // 'dark' | 'light' | 'system' (we map system to dark/light)
-  const [accent, setAccent] = useState("green"); // 'green' | 'blue' | 'purple'
+  const [mode, setMode] = useState("light"); // default Cash-like
+  const [accent, setAccent] = useState("green");
+  const [hydrated, setHydrated] = useState(false);
 
-  // if user chooses "system", follow device scheme
-  const effectiveMode = mode === "system" ? defaultMode : mode;
+  // effective mode
+  const effectiveMode = mode === "system" ? systemDefaultMode : mode;
 
   const colors = useMemo(
     () => buildColors(effectiveMode, accent),
     [effectiveMode, accent]
   );
 
-  // optional: listen for system theme changes when mode === 'system'
+  // 1) load persisted theme once
+  useEffect(() => {
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const saved = JSON.parse(raw);
+          if (saved?.mode) setMode(saved.mode);
+          if (saved?.accent) setAccent(saved.accent);
+        } else {
+          // default Cash-like look
+          setMode("light");
+          setAccent("green");
+        }
+      } catch (e) {
+        // fallback to defaults
+        setMode("light");
+        setAccent("green");
+      } finally {
+        setHydrated(true);
+      }
+    })();
+  }, []);
+
+  // 2) persist whenever mode/accent changes (after hydration)
+  useEffect(() => {
+    if (!hydrated) return;
+    (async () => {
+      try {
+        await AsyncStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({ mode, accent })
+        );
+      } catch (e) {
+        // ignore persistence errors
+      }
+    })();
+  }, [mode, accent, hydrated]);
+
+  // if user chooses system, optionally listen for changes
   useEffect(() => {
     if (mode !== "system") return;
 
-    const sub = Appearance.addChangeListener(({ colorScheme }) => {
-      // this triggers a re-render because defaultMode changes
+    const sub = Appearance.addChangeListener(() => {
+      // re-render happens automatically
     });
 
-    return () => sub && sub.remove && sub.remove();
+    return () => sub?.remove?.();
   }, [mode]);
 
   const value = useMemo(
     () => ({
-      mode, // 'dark' | 'light' | 'system'
-      accent, // 'green' | 'blue' | 'purple'
-      colors, // palette object used by screens
-      setMode, // update theme mode
-      setAccent, // update accent color
+      mode,
+      accent,
+      effectiveMode,
+      colors,
+      setMode,
+      setAccent,
     }),
-    [mode, accent, colors]
+    [mode, accent, effectiveMode, colors]
   );
 
   return (
@@ -95,8 +138,6 @@ export function ThemeProvider({ children }) {
 
 export function useTheme() {
   const ctx = useContext(ThemeContext);
-  if (!ctx) {
-    throw new Error("useTheme must be used within <ThemeProvider>");
-  }
+  if (!ctx) throw new Error("useTheme must be used within <ThemeProvider>");
   return ctx;
 }

@@ -1,6 +1,6 @@
 // tappay/screens/LinkedBanksScreen.js
-import React, { useCallback, useState } from "react";
-import { useNavigation, useFocusEffect } from "@react-navigation/native"; // ✅ useFocusEffect added
+import React, { useCallback, useLayoutEffect, useState } from "react";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import {
   View,
   Text,
@@ -24,6 +24,25 @@ export default function LinkedBanksScreen() {
   const [removingId, setRemovingId] = useState(null);
   const [settingDefaultId, setSettingDefaultId] = useState(null);
 
+  const goAddBank = useCallback(() => {
+    navigation.navigate("AddBank");
+  }, [navigation]);
+
+  // ✅ Put "+ Add" in the NAV HEADER so it never disappears
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <TouchableOpacity
+          onPress={goAddBank}
+          activeOpacity={0.85}
+          style={styles.headerAddBtn}
+        >
+          <Text style={styles.headerAddText}>+ Add</Text>
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation, goAddBank]);
+
   const loadBanks = useCallback(async () => {
     try {
       setLoading(true);
@@ -34,8 +53,7 @@ export default function LinkedBanksScreen() {
     } catch (e) {
       const status = e?.response?.status;
 
-      // ✅ If user has no linked banks yet, backend may return 404/204.
-      // Treat it as EMPTY (no alert), so empty state UI shows.
+      // Treat "no banks" as empty state (no alert)
       if (status === 404 || status === 204) {
         setBanks([]);
       } else {
@@ -50,15 +68,13 @@ export default function LinkedBanksScreen() {
     }
   }, []);
 
-  // ✅ useFocusEffect HERE:
-  // This runs every time the screen becomes active again (e.g., after you add a bank and navigate back)
   useFocusEffect(
     useCallback(() => {
       loadBanks();
     }, [loadBanks])
   );
 
-  const onRemove = async (bank) => {
+  const onRemove = (bank) => {
     Alert.alert("Remove bank", `Remove ${bank?.bankName || "this bank"}?`, [
       { text: "Cancel", style: "cancel" },
       {
@@ -87,10 +103,10 @@ export default function LinkedBanksScreen() {
     try {
       setSettingDefaultId(bank.id);
 
-      // If your backend supports it, this should persist.
-      // If not implemented yet, we’ll still update UI locally.
+      // If backend route exists, this persists
       await setDefaultBank(bank.id);
 
+      // Always reflect in UI
       setBanks((prev) =>
         prev.map((b) => ({
           ...b,
@@ -100,7 +116,7 @@ export default function LinkedBanksScreen() {
     } catch (e) {
       const status = e?.response?.status;
 
-      // Common case while backend default route isn’t implemented yet
+      // If default endpoint isn't implemented yet, still set locally
       if (status === 404) {
         setBanks((prev) =>
           prev.map((b) => ({
@@ -131,7 +147,6 @@ export default function LinkedBanksScreen() {
     const parts = [];
     if (acctName) parts.push(acctName);
     if (acctMasked) parts.push(acctMasked);
-
     const secondary = parts.join(" · ");
 
     return (
@@ -155,7 +170,7 @@ export default function LinkedBanksScreen() {
               activeOpacity={0.85}
             >
               {settingDefaultId === bank.id ? (
-                <ActivityIndicator color="#FFF" size="small" />
+                <ActivityIndicator color="#000" size="small" />
               ) : (
                 <Text
                   style={[
@@ -190,26 +205,25 @@ export default function LinkedBanksScreen() {
   };
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={{ padding: 16 }}>
-      <View style={styles.headerRow}>
-        <Text style={styles.title}>Linked Banks</Text>
-
-        <TouchableOpacity
-          style={styles.addBtn}
-          onPress={() => navigation.navigate("AddBank")}
-          activeOpacity={0.85}
-        >
-          <Text style={styles.addText}>+ Add</Text>
-        </TouchableOpacity>
-      </View>
-
+    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator />
           <Text style={styles.hint}>Loading banks…</Text>
         </View>
       ) : banks.length ? (
-        banks.map(renderBank)
+        <>
+          {banks.map(renderBank)}
+
+          {/* ✅ Always allow adding another bank (even when list exists) */}
+          <TouchableOpacity
+            style={styles.primaryBtn}
+            onPress={goAddBank}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.primaryBtnText}>Add another bank</Text>
+          </TouchableOpacity>
+        </>
       ) : (
         <View style={styles.center}>
           <Text style={styles.emptyTitle}>No banks linked yet</Text>
@@ -219,7 +233,7 @@ export default function LinkedBanksScreen() {
 
           <TouchableOpacity
             style={styles.primaryBtn}
-            onPress={() => navigation.navigate("AddBank")}
+            onPress={goAddBank}
             activeOpacity={0.85}
           >
             <Text style={styles.primaryBtnText}>Add a bank</Text>
@@ -232,22 +246,17 @@ export default function LinkedBanksScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: "#0B0B0C" },
+  content: { padding: 16, paddingBottom: 24 },
 
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 14,
-  },
-  title: { color: "#FFF", fontSize: 20, fontWeight: "900" },
-
-  addBtn: {
+  // ✅ Header button (navigation headerRight)
+  headerAddBtn: {
     backgroundColor: "#00FF7F",
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
+    marginRight: 12,
   },
-  addText: { color: "#000", fontWeight: "900" },
+  headerAddText: { color: "#000", fontWeight: "900" },
 
   bankCard: {
     backgroundColor: "#121315",
@@ -307,6 +316,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 12,
     marginTop: 16,
+    alignSelf: "center",
   },
   primaryBtnText: { color: "#000", fontWeight: "900" },
 });

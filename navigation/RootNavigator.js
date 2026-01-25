@@ -1,27 +1,35 @@
-import React from "react";
+// navigation/RootNavigator.js
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+
 import AuthStack from "./AuthStack";
 import MainTabs from "./MainTabs";
 
-// 👇 add these new imports
+import OnboardingScreen from "../screens/OnboardingScreen";
+import SplashScreen from "../screens/SplashScreen";
 
-import PinManagementScreen from "../screens/PinManagementScreen";
-import SendMoneyScreen from "../screens/SendMoneyScreen";
-import WithdrawScreen from "../screens/WithdrawScreen";
-import AddCashScreen from "../screens/AddCashScreen";
-import ProfileDetailsScreen from "../screens/ProfileDetailsScreen";
-import LinkedBanksScreen from "../screens/LinkedBanksScreen";
-import SecurityScreen from "../screens/SecurityScreen";
-import LimitsScreen from "../screens/LimitsScreen"; // ⬅️ NEW
-import AddBankScreen from "../screens/AddBankScreen";
-import NotificationsScreen from "../screens/NotificationScreen";
-import AppearanceScreen from "../screens/AppearanceScreen";
-import HelpSupportScreen from "../screens/HelpSupportScreen";
+// your screens (keep your existing imports — just ensure paths are correct)
 import AboutScreen from "../screens/AboutScreen";
-import YourDevicesScreen from "../screens/YourDevicesScreen"; // ⬅️ ADD THIS
-import TransactionDetailScreen from "../screens/TransactionDetailScreen";
+import AddBankScreen from "../screens/AddBankScreen";
+import AddCashScreen from "../screens/AddCashScreen";
+import AppearanceScreen from "../screens/AppearanceScreen";
+import ChangePasswordScreen from "../screens/ChangePasswordScreen";
+import ContactSupportScreen from "../screens/ContactSupportScreen";
+import FaqScreen from "../screens/FaqScreen";
+import HelpSupportScreen from "../screens/HelpSupportScreen";
+import HelpTopicScreen from "../screens/HelpTopicScreen";
+import LimitsScreen from "../screens/LimitsScreen";
+import LinkedBanksScreen from "../screens/LinkedBanksScreen";
+import NotificationsScreen from "../screens/NotificationScreen";
+import PinManagementScreen from "../screens/PinManagementScreen";
 import PrivacyPolicyScreen from "../screens/PrivacyPolicyScreen";
+import ProfileDetailsScreen from "../screens/ProfileDetailsScreen";
+import ReportProblemScreen from "../screens/ReportProblemScreen";
+import SecurityScreen from "../screens/SecurityScreen";
+import SendMoneyScreen from "../screens/SendMoneyScreen";
 import TermsOfServiceScreen from "../screens/TermsOfServiceScreen";
+import TransactionDetailScreen from "../screens/TransactionDetailScreen";
+import WithdrawScreen from "../screens/WithdrawScreen";
+import YourDevicesScreen from "../screens/YourDevicesScreen";
 
 const Stack = createNativeStackNavigator();
 
@@ -29,19 +37,26 @@ export default function RootNavigator() {
   return (
     <Stack.Navigator
       screenOptions={{ headerShown: false }}
-      initialRouteName="Auth"
+      initialRouteName="Splash"
     >
+      {/* ✅ Entry */}
+      <Stack.Screen name="Splash" component={SplashScreen} />
+
+      {/* ✅ Chime-style onboarding (only for logged-out users) */}
+      <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+
       {/* Auth flow */}
       <Stack.Screen name="Auth" component={AuthStack} />
+
       {/* Main tabs */}
       <Stack.Screen name="MainTabs" component={MainTabs} />
-      {/* Additional stack screens */}
+
+      {/* Extra screens */}
       <Stack.Screen
         name="PinManagement"
         component={PinManagementScreen}
         options={{ headerShown: true, title: "Manage PIN" }}
       />
-      {/* 🔹 Send money and withdraw screens */}
       <Stack.Screen
         name="SendMoney"
         component={SendMoneyScreen}
@@ -70,16 +85,13 @@ export default function RootNavigator() {
       <Stack.Screen
         name="AddBank"
         component={AddBankScreen}
-        options={{ title: "Add Bank" }}
+        options={{ headerShown: true, title: "Add Bank" }}
       />
-
       <Stack.Screen
         name="Security"
         component={SecurityScreen}
         options={{ headerShown: true, title: "Security" }}
       />
-
-      {/* ⬇️ NEW: Limits screen */}
       <Stack.Screen
         name="Limits"
         component={LimitsScreen}
@@ -95,40 +107,60 @@ export default function RootNavigator() {
         component={AppearanceScreen}
         options={{ headerShown: true, title: "Appearance" }}
       />
-
       <Stack.Screen
         name="HelpSupport"
         component={HelpSupportScreen}
         options={{ headerShown: true, title: "Help & Support" }}
       />
-
+      <Stack.Screen
+        name="FaqScreen"
+        component={FaqScreen}
+        options={{ headerShown: true, title: "FAQ" }}
+      />
+      <Stack.Screen
+        name="ReportProblemScreen"
+        component={ReportProblemScreen}
+        options={{ headerShown: true, title: "Report a Problem" }}
+      />
+      <Stack.Screen
+        name="ContactSupportScreen"
+        component={ContactSupportScreen}
+        options={{ headerShown: true, title: "Contact Support" }}
+      />
+      <Stack.Screen
+        name="HelpTopicScreen"
+        component={HelpTopicScreen}
+        options={{ headerShown: true, title: "Help Topic" }}
+      />
       <Stack.Screen
         name="About"
         component={AboutScreen}
         options={{ headerShown: true, title: "About TapPay" }}
       />
       <Stack.Screen
+        name="YourDevices"
+        component={YourDevicesScreen}
+        options={{ headerShown: true, title: "Your Devices" }}
+      />
+      <Stack.Screen
+        name="TransactionDetail"
+        component={TransactionDetailScreen}
+        options={{ headerShown: true, title: "Transaction" }}
+      />
+      <Stack.Screen
         name="PrivacyPolicy"
         component={PrivacyPolicyScreen}
         options={{ headerShown: true, title: "Privacy Policy" }}
       />
-
       <Stack.Screen
         name="TermsOfService"
         component={TermsOfServiceScreen}
         options={{ headerShown: true, title: "Terms of Service" }}
       />
-
       <Stack.Screen
-        name="YourDevices"
-        component={YourDevicesScreen}
-        options={{ headerShown: true, title: "Your Devices" }}
-      />
-
-      <Stack.Screen
-        name="TransactionDetail"
-        component={TransactionDetailScreen}
-        options={{ headerShown: false }}
+        name="ChangePassword"
+        component={ChangePasswordScreen}
+        options={{ headerShown: true, title: "Change Password" }}
       />
     </Stack.Navigator>
   );

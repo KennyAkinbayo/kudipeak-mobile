@@ -1,121 +1,335 @@
-// tappay/screens/HelpSupportScreen.js
-import React from "react";
+// tappay/screens/HelpSupportScreen.jsx  (rename folder path as needed)
+import React, { useMemo } from "react";
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  Alert,
   Linking,
 } from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import { Ionicons } from "@expo/vector-icons";
 
 export default function HelpSupportScreen() {
-  const openEmail = () => {
-    Linking.openURL("mailto:support@tappay.ng?subject=TapPay%20Support");
+  const navigation = useNavigation();
+
+  // Change these anytime
+  const appName = "kudiPeak";
+  const supportEmail = "support@kudipeak.com"; // placeholder
+  const supportPhone = "+234 080 000 0000"; // placeholder
+
+  const appDetails = useMemo(
+    () => ({
+      version: "0.1.0 (beta)",
+      environment: "Test mode",
+      country: "Nigeria",
+    }),
+    []
+  );
+
+  const go = (routeName, params) => {
+    // Safe navigation: if route not registered, show a friendly alert
+    try {
+      navigation.navigate(routeName, params);
+    } catch (e) {
+      Alert.alert("Coming soon", "This page is not available yet.");
+    }
   };
 
-  const openWhatsApp = () => {
-    // placeholder – update to real number later
-    const phone = "+2348000000000";
-    const msg = encodeURIComponent("Hello TapPay support, I need help with...");
-    Linking.openURL(`https://wa.me/${phone}?text=${msg}`);
+  const openMail = async () => {
+    const url = `mailto:${supportEmail}?subject=${encodeURIComponent(
+      `${appName} Support`
+    )}`;
+    try {
+      const can = await Linking.canOpenURL(url);
+      if (!can) throw new Error("Cannot open mail client");
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert("Unable to open email", `Email: ${supportEmail}`);
+    }
   };
+
+  const openPhone = async () => {
+    const url = `tel:${supportPhone.replace(/\s+/g, "")}`;
+    try {
+      const can = await Linking.canOpenURL(url);
+      if (!can) throw new Error("Cannot open dialer");
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert("Unable to call", `Phone: ${supportPhone}`);
+    }
+  };
+
+  const Row = ({
+    icon,
+    title,
+    subtitle,
+    onPress,
+    rightText,
+    danger,
+    disabled,
+  }) => (
+    <TouchableOpacity
+      activeOpacity={0.8}
+      onPress={disabled ? undefined : onPress}
+      style={[
+        styles.row,
+        disabled && { opacity: 0.5 },
+        danger && styles.rowDanger,
+      ]}
+    >
+      <View style={styles.rowLeft}>
+        <View style={[styles.iconWrap, danger && styles.iconWrapDanger]}>
+          <Ionicons
+            name={icon}
+            size={18}
+            color={danger ? "#B42318" : "#111827"}
+          />
+        </View>
+
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.rowTitle, danger && styles.rowTitleDanger]}>
+            {title}
+          </Text>
+          {!!subtitle && <Text style={styles.rowSubtitle}>{subtitle}</Text>}
+        </View>
+      </View>
+
+      <View style={styles.rowRight}>
+        {!!rightText && <Text style={styles.rightText}>{rightText}</Text>}
+        <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+      </View>
+    </TouchableOpacity>
+  );
+
+  const Section = ({ title, children }) => (
+    <View style={{ marginTop: 18 }}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      <View style={styles.card}>{children}</View>
+    </View>
+  );
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Help & Support</Text>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Contact us</Text>
-        <Text style={styles.text}>
-          Reach out to our support team if you have issues with your TapPay
-          account, transfers or cash-out.
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Header */}
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>Help & Support</Text>
+        <Text style={styles.headerSubtitle}>
+          Get help with transfers, banks, limits, and account settings.
         </Text>
-
-        <TouchableOpacity style={styles.primaryBtn} onPress={openEmail}>
-          <Text style={styles.primaryBtnText}>Email support@tappay.ng</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.secondaryBtn} onPress={openWhatsApp}>
-          <Text style={styles.secondaryBtnText}>Chat on WhatsApp</Text>
-        </TouchableOpacity>
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Quick answers</Text>
+      {/* Quick Actions */}
+      <Section title="Quick actions">
+        <Row
+          icon="bug-outline"
+          title="Report a problem"
+          subtitle="Tell us what happened and attach a screenshot."
+          onPress={() => go("ReportProblemScreen")}
+        />
+        <Divider />
+        <Row
+          icon="help-circle-outline"
+          title="FAQs"
+          subtitle="Quick answers to common questions."
+          onPress={() => go("FaqScreen")}
+        />
+        <Divider />
+        <Row
+          icon="chatbubble-ellipses-outline"
+          title="Contact support"
+          subtitle="Email or call us for help."
+          onPress={() => go("ContactSupportScreen")}
+        />
+      </Section>
 
-        <View style={styles.faqItem}>
-          <Text style={styles.faqQ}>Where is my transfer?</Text>
-          <Text style={styles.faqA}>
-            Most transfers are instant. If it has been more than 10 minutes and
-            the money has not arrived, contact support with the transaction
-            reference.
-          </Text>
-        </View>
+      {/* Topics */}
+      <Section title="Support topics">
+        <Row
+          icon="swap-horizontal-outline"
+          title="Transfers"
+          subtitle="Wallet-to-wallet and bank transfers"
+          onPress={() => go("HelpTopicScreen", { topic: "transfers" })}
+        />
+        <Divider />
+        <Row
+          icon="business-outline"
+          title="Linked banks"
+          subtitle="Add, remove, or troubleshoot bank linking"
+          onPress={() => go("HelpTopicScreen", { topic: "banks" })}
+        />
+        <Divider />
+        <Row
+          icon="speedometer-outline"
+          title="Limits"
+          subtitle="Sending & cash-out limits"
+          onPress={() => go("Limits")}
+        />
+        <Divider />
+        <Row
+          icon="shield-checkmark-outline"
+          title="Security (PIN)"
+          subtitle="Require PIN and manage PIN"
+          onPress={() => go("Security")}
+        />
+        <Divider />
+        <Row
+          icon="person-circle-outline"
+          title="Account"
+          subtitle="Profile, identity verification, and privacy"
+          onPress={() => go("HelpTopicScreen", { topic: "account" })}
+        />
+      </Section>
 
-        <View style={styles.faqItem}>
-          <Text style={styles.faqQ}>I forgot my PIN</Text>
-          <Text style={styles.faqA}>
-            You can reset your PIN from the Security screen. For security
-            reasons we never show your current PIN.
-          </Text>
-        </View>
+      {/* Contact */}
+      <Section title="Contact">
+        <Row
+          icon="mail-outline"
+          title="Email"
+          subtitle={supportEmail}
+          onPress={openMail}
+        />
+        <Divider />
+        <Row
+          icon="call-outline"
+          title="Phone"
+          subtitle={supportPhone}
+          onPress={openPhone}
+        />
+      </Section>
 
-        <View style={styles.faqItem}>
-          <Text style={styles.faqQ}>My account looks suspicious</Text>
-          <Text style={styles.faqA}>
-            Freeze your account by changing your password immediately, then
-            contact support so we can review your recent activity.
-          </Text>
-        </View>
-      </View>
+      {/* Legal */}
+      <Section title="Legal">
+        <Row
+          icon="document-text-outline"
+          title="Terms of Service"
+          subtitle="Read our terms"
+          onPress={() => go("TermsOfService")}
+        />
+        <Divider />
+        <Row
+          icon="lock-closed-outline"
+          title="Privacy Policy"
+          subtitle="How we handle your data"
+          onPress={() => go("PrivacyPolicy")}
+        />
+      </Section>
+
+      {/* App details */}
+      <Section title="App details">
+        <Row
+          icon="pricetag-outline"
+          title="App name"
+          rightText={appName}
+          onPress={() => {}}
+          disabled
+        />
+        <Divider />
+        <Row
+          icon="information-circle-outline"
+          title="Version"
+          rightText={appDetails.version}
+          onPress={() => {}}
+          disabled
+        />
+        <Divider />
+        <Row
+          icon="flask-outline"
+          title="Environment"
+          rightText={appDetails.environment}
+          onPress={() => {}}
+          disabled
+        />
+        <Divider />
+        <Row
+          icon="location-outline"
+          title="Country"
+          rightText={appDetails.country}
+          onPress={() => {}}
+          disabled
+        />
+      </Section>
+
+      {/* Footer note */}
+      <Text style={styles.footerNote}>
+        Tip: If something fails, screenshot the page and use “Report a problem”.
+      </Text>
     </ScrollView>
   );
 }
 
+function Divider() {
+  return <View style={styles.divider} />;
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0B0B0C" },
-  content: { padding: 16, paddingBottom: 32 },
-  title: {
-    color: "#FFFFFF",
-    fontSize: 20,
-    fontWeight: "900",
-    marginBottom: 14,
+  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  content: { paddingHorizontal: 16, paddingBottom: 28 },
+  header: { paddingTop: 14 },
+  headerTitle: { fontSize: 28, fontWeight: "800", color: "#111827" },
+  headerSubtitle: {
+    marginTop: 6,
+    fontSize: 14,
+    color: "#6B7280",
+    lineHeight: 20,
   },
-  card: {
-    backgroundColor: "#121315",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#26282C",
-    padding: 16,
-    marginBottom: 16,
-  },
-  cardTitle: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "800",
+
+  sectionTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#6B7280",
     marginBottom: 8,
+    letterSpacing: 0.2,
   },
-  text: { color: "#B8BFC6", fontSize: 13, lineHeight: 18, marginBottom: 10 },
-  primaryBtn: {
-    backgroundColor: "#00FF7F",
-    borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: "center",
-    marginTop: 4,
-  },
-  primaryBtnText: { color: "#000", fontWeight: "900", fontSize: 14 },
-  secondaryBtn: {
-    backgroundColor: "#1C1D20",
-    borderRadius: 12,
-    paddingVertical: 11,
-    alignItems: "center",
-    marginTop: 8,
+
+  card: {
     borderWidth: 1,
-    borderColor: "#2E3237",
+    borderColor: "#E5E7EB",
+    borderRadius: 16,
+    overflow: "hidden",
+    backgroundColor: "#FFFFFF",
   },
-  secondaryBtnText: { color: "#E6E6E6", fontWeight: "800", fontSize: 13 },
-  faqItem: { marginTop: 10 },
-  faqQ: { color: "#FFFFFF", fontWeight: "700", marginBottom: 2, fontSize: 13 },
-  faqA: { color: "#9AA0A6", fontSize: 12, lineHeight: 18 },
+
+  row: {
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  rowDanger: { backgroundColor: "#FEF3F2" },
+
+  rowLeft: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
+  iconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: "#F3F4F6",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  iconWrapDanger: { backgroundColor: "#FEE4E2" },
+
+  rowTitle: { fontSize: 15, fontWeight: "700", color: "#111827" },
+  rowTitleDanger: { color: "#B42318" },
+  rowSubtitle: { marginTop: 2, fontSize: 12.5, color: "#6B7280" },
+
+  rowRight: { flexDirection: "row", alignItems: "center", gap: 8 },
+  rightText: { fontSize: 13, color: "#6B7280" },
+
+  divider: { height: 1, backgroundColor: "#E5E7EB" },
+
+  footerNote: {
+    marginTop: 16,
+    fontSize: 12.5,
+    color: "#6B7280",
+    textAlign: "center",
+    lineHeight: 18,
+  },
 });

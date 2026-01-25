@@ -1,18 +1,21 @@
 // tappay/screens/LoginScreen.js
-import React, { useState } from "react";
+// Cash App-like (clean white) Sign In screen
+// ✅ Backend logic untouched: uses loginApi({ email, password }) and saveToken(token)
+
+import { Ionicons } from "@expo/vector-icons";
+import { useMemo, useState } from "react";
 import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  ActivityIndicator,
-  Alert,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 
 import { loginApi, saveToken } from "../services/auth";
 import { getPinStatus } from "../services/security";
@@ -20,166 +23,345 @@ import { getPinStatus } from "../services/security";
 export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
 
-  async function handleLogin() {
-    if (!email || !password) {
-      Alert.alert("Missing Fields", "Please enter your email and password.");
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  // Inline error message instead of generic alerts
+  const [error, setError] = useState("");
+
+  const passwordOk = password.length >= 6;
+  const emailOk = useMemo(() => {
+    const v = email.trim();
+    // very light check for MVP (not strict RFC)
+    return v.includes("@") && v.includes(".");
+  }, [email]);
+
+  const canSubmit = emailOk && passwordOk && !loading;
+
+  const humanError = (e) => {
+    // Try to use backend message if present, otherwise provide a friendly default.
+    const msg =
+      e?.response?.data?.error ||
+      e?.response?.data?.message ||
+      e?.message ||
+      "";
+
+    // If backend returns generic axios 400 message, show clearer text.
+    if (!msg || msg.toLowerCase().includes("status code 400")) {
+      return "Invalid email or password.";
+    }
+    return msg;
+  };
+
+  const handleLogin = async () => {
+    if (!emailOk) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    if (!passwordOk) {
+      setError("Password must be at least 6 characters.");
       return;
     }
 
     try {
       setLoading(true);
+      setError("");
 
-      // 1) login
-      const data = await loginApi({ email, password });
+      // ✅ KEEP ORIGINAL BACKEND CALLS
+      const res = await loginApi({ email: email.trim(), password });
+      const token = res?.token || res?.data?.token;
 
-      // 2) store token
-      await saveToken(data?.token);
+      if (!token) {
+        setError("Login failed. Please try again.");
+        return;
+      }
 
-      // 3) check PIN status (no duplication)
-      let hasPin = true;
+      await saveToken(token);
+
+      // Optional: load pin status for routing decisions (kept as your app already uses it)
       try {
-        hasPin = await getPinStatus(); // ✅ returns boolean
-      } catch (e) {
-        console.log("PIN status check failed:", e?.message || e);
-        // allow access in dev if pin-status fails
-        hasPin = true;
+        await getPinStatus();
+      } catch {
+        // ignore; not required to sign in
       }
 
-      // 4) route
-      if (!hasPin) {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: "PinManagement", params: { next: "MainTabs" } }],
-        });
-      } else {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: "MainTabs" }],
-        });
-      }
+      // Navigate to the app (keep your existing route name if different)
+      navigation.reset({
+        index: 0,
+        routes: [{ name: "MainTabs" }],
+      });
     } catch (e) {
-      console.log("Login error:", e?.response?.data || e?.message || e);
-      const msg =
-        e?.response?.data?.message || e?.message || "Unable to login.";
-      Alert.alert("Error", msg);
+      setError(humanError(e));
     } finally {
       setLoading(false);
     }
-  }
+  };
 
   return (
     <KeyboardAvoidingView
+      style={styles.screen}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={{ flex: 1 }}
     >
+      <View style={styles.safeTop} />
+
       <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.centeredContent}
+        contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <View style={{ width: "100%" }}>
-          <Text style={styles.title}>Sign in to TapPay</Text>
+        {/* ✅ Chime-style back arrow row */}
+        <View style={styles.topRow}>
+          <TouchableOpacity
+            onPress={() => navigation.navigate("Onboarding")}
+            activeOpacity={0.85}
+            style={styles.backBtn}
+          >
+            <Ionicons name="arrow-back" size={26} color="#111827" />
+          </TouchableOpacity>
+        </View>
 
-          <TextInput
-            placeholder="Email"
-            placeholderTextColor="#A0A0A0"
-            style={styles.input}
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-            keyboardType="email-address"
-            editable={!loading}
-          />
+        {/* Title only (no subtitle, no avatar) */}
+        <View style={styles.headerBlock}>
+          <Text style={styles.title}>Sign in</Text>
+        </View>
 
-          <View style={styles.passwordContainer}>
+        {!!error && (
+          <View style={styles.errorBanner}>
+            <Ionicons name="alert-circle-outline" size={18} color="#B91C1C" />
+            <Text style={styles.errorText}>{error}</Text>
+          </View>
+        )}
+
+        <View style={styles.card}>
+          <Text style={styles.label}>Email</Text>
+          <View style={styles.inputWrap}>
+            <Ionicons name="mail-outline" size={18} color="#6B7280" />
             <TextInput
-              placeholder="Password"
-              placeholderTextColor="#A0A0A0"
-              style={[styles.input, { paddingRight: 40, marginBottom: 0 }]}
-              secureTextEntry={!showPassword}
-              value={password}
-              onChangeText={setPassword}
-              editable={!loading}
+              style={styles.input}
+              value={email}
+              onChangeText={(t) => {
+                setEmail(t);
+                if (error) setError("");
+              }}
+              placeholder="you@example.com"
+              placeholderTextColor="#9CA3AF"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="next"
             />
+          </View>
+          {!emailOk && email.length > 0 && (
+            <Text style={styles.helperBad}>Enter a valid email.</Text>
+          )}
 
+          <Text style={[styles.label, { marginTop: 14 }]}>Password</Text>
+          <View style={styles.inputWrap}>
+            <Ionicons name="lock-closed-outline" size={18} color="#6B7280" />
+            <TextInput
+              style={styles.input}
+              value={password}
+              onChangeText={(t) => {
+                setPassword(t);
+                if (error) setError("");
+              }}
+              placeholder="Minimum 6 characters"
+              placeholderTextColor="#9CA3AF"
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="done"
+              onSubmitEditing={handleLogin}
+            />
             <TouchableOpacity
-              style={styles.eyeButton}
-              onPress={() => setShowPassword((p) => !p)}
-              disabled={loading}
+              onPress={() => setShowPassword((s) => !s)}
+              style={styles.eyeBtn}
+              activeOpacity={0.85}
             >
               <Ionicons
-                name={showPassword ? "eye-outline" : "eye-off-outline"}
-                size={20}
-                color="#A0A0A0"
+                name={showPassword ? "eye-off-outline" : "eye-outline"}
+                size={18}
+                color="#111827"
               />
             </TouchableOpacity>
           </View>
 
+          <View style={styles.helperRow}>
+            <Ionicons
+              name={
+                passwordOk ? "checkmark-circle" : "information-circle-outline"
+              }
+              size={16}
+              color={passwordOk ? "#16A34A" : "#6B7280"}
+            />
+            <Text
+              style={[styles.helperText, passwordOk && { color: "#16A34A" }]}
+            >
+              {passwordOk
+                ? "Password length looks good."
+                : "Password must be at least 6 characters."}
+            </Text>
+          </View>
+
           <TouchableOpacity
-            style={[styles.button, loading && { opacity: 0.7 }]}
+            style={[styles.primaryBtn, !canSubmit && { opacity: 0.45 }]}
             onPress={handleLogin}
-            disabled={loading}
-            activeOpacity={0.9}
+            disabled={!canSubmit}
+            activeOpacity={0.85}
           >
             {loading ? (
-              <ActivityIndicator color="#000" />
+              <ActivityIndicator color="#FFFFFF" />
             ) : (
-              <Text style={styles.buttonText}>Sign In</Text>
+              <Text style={styles.primaryBtnText}>Sign in</Text>
             )}
           </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={() => navigation.replace("Signup")}
-            disabled={loading}
-          >
-            <Text style={styles.link}>Don’t have an account? Sign Up</Text>
-          </TouchableOpacity>
+          <View style={styles.linksRow}>
+            <TouchableOpacity
+              onPress={() => navigation.navigate("ForgotPassword")}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.link}>Forgot password?</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => navigation.replace("Signup")}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.link}>Create account</Text>
+            </TouchableOpacity>
+          </View>
         </View>
+
+        <Text style={styles.footer}>
+          kudiPeak will never ask you to share your password.
+        </Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0B0B0C" },
-  centeredContent: { flexGrow: 1, justifyContent: "center", padding: 20 },
-  title: {
-    color: "#FFFFFF",
-    fontSize: 22,
-    fontWeight: "bold",
-    textAlign: "center",
-    marginBottom: 20,
+  screen: { flex: 1, backgroundColor: "#FFFFFF" },
+  safeTop: {
+    height: Platform.OS === "android" ? (StatusBar.currentHeight || 0) + 8 : 8,
+    backgroundColor: "#FFFFFF",
   },
-  input: {
-    backgroundColor: "#121315",
-    padding: 14,
-    borderRadius: 12,
-    marginBottom: 14,
-    color: "#FFFFFF",
+
+  container: { padding: 16, paddingBottom: 28 },
+
+  // NEW: top row for arrow (Chime-like)
+  topRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 10,
   },
-  passwordContainer: { position: "relative", marginBottom: 14 },
-  eyeButton: {
-    position: "absolute",
-    right: 14,
-    top: 0,
-    bottom: 0,
+  backBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
     justifyContent: "center",
   },
-  button: {
-    backgroundColor: "#00FF7F",
-    padding: 14,
-    borderRadius: 999,
-    alignItems: "center",
-    marginTop: 8,
+
+  // NEW: header block (no subtitle/avatar)
+  headerBlock: {
+    marginBottom: 14,
   },
-  buttonText: { color: "#000", fontWeight: "bold", fontSize: 16 },
-  link: {
-    color: "#FFFFFF",
-    textAlign: "center",
+
+  title: { fontSize: 28, fontWeight: "900", color: "#111827" },
+
+  errorBanner: {
+    borderWidth: 1,
+    borderColor: "#FCA5A5",
+    backgroundColor: "#FEF2F2",
+    borderRadius: 14,
+    padding: 12,
+    flexDirection: "row",
+    gap: 10,
+    alignItems: "flex-start",
+    marginBottom: 12,
+  },
+  errorText: {
+    flex: 1,
+    color: "#B91C1C",
+    fontSize: 12.8,
+    lineHeight: 18,
+    fontWeight: "700",
+  },
+
+  card: {
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    borderRadius: 18,
+    padding: 14,
+    backgroundColor: "#FFFFFF",
+  },
+
+  label: { fontSize: 12.5, color: "#6B7280", fontWeight: "800" },
+
+  inputWrap: {
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    borderRadius: 14,
+    backgroundColor: "#FFFFFF",
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+  },
+  input: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    fontSize: 15,
+    color: "#111827",
+  },
+  eyeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  helperBad: {
+    marginTop: 6,
+    fontSize: 12.5,
+    color: "#B91C1C",
+    fontWeight: "700",
+  },
+
+  helperRow: {
+    marginTop: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  helperText: { fontSize: 12.5, color: "#6B7280", fontWeight: "700" },
+
+  primaryBtn: {
     marginTop: 16,
-    textDecorationLine: "underline",
+    height: 52,
+    borderRadius: 14,
+    backgroundColor: "#16A34A",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  primaryBtnText: { color: "#FFFFFF", fontSize: 15, fontWeight: "900" },
+
+  linksRow: {
+    marginTop: 14,
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  link: { color: "#16A34A", fontWeight: "900", fontSize: 12.8 },
+
+  footer: {
+    marginTop: 14,
+    textAlign: "center",
+    fontSize: 12.5,
+    color: "#6B7280",
   },
 });

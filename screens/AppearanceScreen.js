@@ -1,273 +1,298 @@
-// screens/AppearanceScreen.js
-import React from "react";
+// tappay/screens/AppearanceScreen.js
+import React, { useMemo } from "react";
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  SafeAreaView,
+  ScrollView,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../theme/themeContext";
 
 export default function AppearanceScreen() {
-  const { mode, accent, setMode, setAccent, colors } = useTheme();
+  // ✅ Matches your ThemeContext API:
+  // { mode, accent, colors, setMode, setAccent }
+  const { mode, accent, colors, setMode, setAccent } = useTheme();
 
-  const themeChoice = mode; // 'dark' | 'light' | 'system'
+  const modes = useMemo(
+    () => [
+      { key: "light", label: "Light" },
+      { key: "dark", label: "Dark" },
+      { key: "system", label: "System" },
+    ],
+    []
+  );
+
+  // local helper (so we don't depend on ACCENT_COLORS export)
+  const ACCENTS = useMemo(
+    () => [
+      { key: "green", label: "Green", value: "#00FF7F" },
+      { key: "blue", label: "Blue", value: "#3B82F6" },
+      { key: "purple", label: "Purple", value: "#A855F7" },
+    ],
+    []
+  );
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
-      <View style={styles.container}>
-        <Text style={[styles.title, { color: colors.text }]}>Appearance</Text>
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      {/* If your navigator already sets title="Appearance", don't render a second title here */}
+      <ScrollView
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={[styles.subtitle, { color: colors.mutedText }]}>
+          Choose how TapPay looks on your device.
+        </Text>
 
-        {/* THEME SECTION */}
+        {/* THEME */}
         <View
           style={[
             styles.card,
             { backgroundColor: colors.card, borderColor: colors.cardBorder },
           ]}
         >
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Theme</Text>
-          <Text style={[styles.cardSubtitle, { color: colors.mutedText }]}>
-            Choose how TapPay looks on your device.
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            Theme
           </Text>
 
-          <View style={styles.row}>
-            {["dark", "light", "system"].map((modeKey) => (
-              <TouchableOpacity
-                key={modeKey}
-                style={[
-                  styles.chip,
-                  themeChoice === modeKey && {
-                    backgroundColor: colors.text,
-                    borderColor: colors.text,
-                  },
-                ]}
-                onPress={() => setMode(modeKey)}
-              >
-                <Text
+          <View
+            style={[
+              styles.segment,
+              {
+                backgroundColor: colors.inputBackground,
+                borderColor: colors.cardBorder,
+              },
+            ]}
+          >
+            {modes.map((m) => {
+              const active = mode === m.key;
+              return (
+                <TouchableOpacity
+                  key={m.key}
+                  onPress={() => setMode(m.key)}
+                  activeOpacity={0.9}
                   style={[
-                    styles.chipText,
-                    themeChoice === modeKey && { color: colors.background },
-                  ]}
-                >
-                  {modeKey === "dark"
-                    ? "Dark"
-                    : modeKey === "light"
-                    ? "Light"
-                    : "System"}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-
-        {/* ACCENT COLOR SECTION */}
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: colors.card, borderColor: colors.cardBorder },
-          ]}
-        >
-          <Text style={[styles.cardTitle, { color: colors.text }]}>
-            Accent Color
-          </Text>
-          <Text style={[styles.cardSubtitle, { color: colors.mutedText }]}>
-            Used for buttons, highlights and active states.
-          </Text>
-
-          <View style={styles.colorRow}>
-            {[
-              { key: "green", label: "Green", color: "#00FF7F" },
-              { key: "blue", label: "Blue", color: "#3B82F6" },
-              { key: "purple", label: "Purple", color: "#A855F7" },
-            ].map((item) => (
-              <TouchableOpacity
-                key={item.key}
-                style={styles.colorItem}
-                onPress={() => setAccent(item.key)}
-              >
-                <View
-                  style={[
-                    styles.colorDot,
-                    { backgroundColor: item.color },
-                    accent === item.key && {
-                      borderWidth: 3,
-                      borderColor: colors.text,
-                    },
-                  ]}
-                />
-                <Text
-                  style={[
-                    styles.colorLabel,
+                    styles.segmentBtn,
                     {
-                      color:
-                        accent === item.key ? colors.text : colors.mutedText,
+                      borderColor: active ? colors.cardBorder : "transparent",
+                      backgroundColor: active ? colors.card : "transparent",
                     },
                   ]}
                 >
-                  {item.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      { color: active ? colors.text : colors.mutedText },
+                    ]}
+                  >
+                    {m.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </View>
 
-        {/* PREVIEW SECTION */}
+        {/* ACCENT */}
         <View
           style={[
             styles.card,
             { backgroundColor: colors.card, borderColor: colors.cardBorder },
           ]}
         >
-          <Text style={[styles.cardTitle, { color: colors.text }]}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            Accent color
+          </Text>
+          <Text style={[styles.sectionHint, { color: colors.mutedText }]}>
+            Used for buttons, highlights, and active states.
+          </Text>
+
+          <View style={styles.accentRow}>
+            {ACCENTS.map((a) => {
+              const active = accent === a.key;
+              return (
+                <TouchableOpacity
+                  key={a.key}
+                  onPress={() => setAccent(a.key)}
+                  activeOpacity={0.9}
+                  style={styles.accentItem}
+                >
+                  <View
+                    style={[
+                      styles.accentDot,
+                      {
+                        backgroundColor: a.value,
+                        borderColor: colors.cardBorder,
+                      },
+                      active && { borderColor: colors.text, borderWidth: 2.5 },
+                    ]}
+                  />
+                  <Text
+                    style={[
+                      styles.accentLabel,
+                      { color: active ? colors.text : colors.mutedText },
+                    ]}
+                  >
+                    {a.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* PREVIEW */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.card, borderColor: colors.cardBorder },
+          ]}
+        >
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
             Preview
           </Text>
+
           <View
-            style={[styles.previewCard, { backgroundColor: colors.background }]}
+            style={[
+              styles.previewCard,
+              {
+                backgroundColor: colors.inputBackground,
+                borderColor: colors.cardBorder,
+              },
+            ]}
           >
+            <Text style={[styles.previewLabel, { color: colors.mutedText }]}>
+              Cash balance
+            </Text>
             <Text style={[styles.previewAmount, { color: colors.text }]}>
               ₦ 29,957.00
             </Text>
-            <Text style={[styles.previewText, { color: colors.mutedText }]}>
-              Example balance card using your theme.
-            </Text>
 
-            <View style={styles.previewButtonsRow}>
-              <View
-                style={[
-                  styles.previewPrimaryBtn,
-                  { backgroundColor: colors.accent },
-                ]}
+            <View style={styles.previewActions}>
+              <TouchableOpacity
+                activeOpacity={0.9}
+                style={[styles.primaryBtn, { backgroundColor: colors.accent }]}
               >
                 <Text
                   style={[
-                    styles.previewPrimaryText,
+                    styles.primaryBtnText,
                     { color: colors.primaryTextOnAccent },
                   ]}
                 >
                   Primary
                 </Text>
-              </View>
+              </TouchableOpacity>
 
-              <View
+              <TouchableOpacity
+                activeOpacity={0.9}
                 style={[
-                  styles.previewOutlineBtn,
-                  { borderColor: colors.cardBorder },
+                  styles.outlineBtn,
+                  {
+                    borderColor: colors.cardBorder,
+                    backgroundColor: colors.card,
+                  },
                 ]}
               >
-                <Text
-                  style={[styles.previewOutlineText, { color: colors.text }]}
-                >
+                <Text style={[styles.outlineBtnText, { color: colors.text }]}>
                   Outline
                 </Text>
-              </View>
+              </TouchableOpacity>
             </View>
           </View>
+
+          <View style={styles.tipRow}>
+            <Ionicons
+              name="information-circle-outline"
+              size={16}
+              color={colors.mutedText}
+            />
+            <Text style={[styles.tipText, { color: colors.mutedText }]}>
+              Your choice is saved automatically.
+            </Text>
+          </View>
         </View>
-      </View>
-    </SafeAreaView>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-  },
-  container: {
-    flex: 1,
-    padding: 16,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: "900",
-    marginBottom: 16,
-  },
+  screen: { flex: 1 },
+  container: { padding: 16, paddingBottom: 28 },
+
+  subtitle: { fontSize: 13.5, lineHeight: 19, marginBottom: 12 },
+
   card: {
-    borderRadius: 16,
     borderWidth: 1,
-    padding: 16,
+    borderRadius: 18,
+    padding: 14,
     marginBottom: 14,
   },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: "800",
-    marginBottom: 4,
-  },
-  cardSubtitle: {
-    fontSize: 13,
-    marginBottom: 12,
-  },
-  row: {
+
+  sectionTitle: { fontSize: 16, fontWeight: "900" },
+  sectionHint: { marginTop: 6, fontSize: 12.5 },
+
+  segment: {
+    marginTop: 12,
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 6,
     flexDirection: "row",
-    columnGap: 8,
-    marginTop: 4,
+    gap: 6,
   },
-  chip: {
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    borderRadius: 999,
+  segmentBtn: {
+    flex: 1,
+    borderRadius: 12,
+    paddingVertical: 10,
+    alignItems: "center",
     borderWidth: 1,
   },
-  chipText: {
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  colorRow: {
+  segmentText: { fontWeight: "900", fontSize: 13.5 },
+
+  accentRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginTop: 8,
+    marginTop: 12,
   },
-  colorItem: {
-    alignItems: "center",
-    flex: 1,
+  accentItem: { alignItems: "center", width: "32%" },
+  accentDot: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 2,
   },
-  colorDot: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    marginBottom: 6,
-  },
-  colorLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-  },
+  accentLabel: { marginTop: 8, fontSize: 12.5, fontWeight: "800" },
+
   previewCard: {
-    marginTop: 10,
-    padding: 16,
-    borderRadius: 14,
-  },
-  previewAmount: {
-    fontSize: 20,
-    fontWeight: "900",
-    marginBottom: 4,
-  },
-  previewText: {
-    fontSize: 12,
-    marginBottom: 16,
-  },
-  previewButtonsRow: {
-    flexDirection: "row",
-    columnGap: 10,
-  },
-  previewPrimaryBtn: {
-    flex: 1,
-    borderRadius: 999,
-    paddingVertical: 10,
-    alignItems: "center",
-  },
-  previewPrimaryText: {
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  previewOutlineBtn: {
-    flex: 1,
-    borderRadius: 999,
-    paddingVertical: 10,
-    alignItems: "center",
+    marginTop: 12,
     borderWidth: 1,
+    borderRadius: 18,
+    padding: 14,
   },
-  previewOutlineText: {
-    fontSize: 14,
-    fontWeight: "700",
+  previewLabel: { fontSize: 12.5, fontWeight: "800" },
+  previewAmount: { marginTop: 6, fontSize: 26, fontWeight: "900" },
+
+  previewActions: { flexDirection: "row", gap: 10, marginTop: 14 },
+  primaryBtn: {
+    flex: 1,
+    height: 48,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
   },
+  primaryBtnText: { fontWeight: "900" },
+
+  outlineBtn: {
+    flex: 1,
+    height: 48,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  outlineBtnText: { fontWeight: "900" },
+
+  tipRow: { flexDirection: "row", gap: 8, alignItems: "center", marginTop: 12 },
+  tipText: { fontSize: 12.5, fontWeight: "600" },
 });

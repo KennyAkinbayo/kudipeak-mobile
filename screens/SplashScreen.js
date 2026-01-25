@@ -1,5 +1,5 @@
-import React, { useEffect } from "react";
-import { View, Text, Image, StyleSheet } from "react-native";
+import { useEffect } from "react";
+import { Image, StyleSheet, Text, View } from "react-native";
 import { getToken } from "../services/auth";
 
 export default function SplashScreen({ navigation }) {
@@ -7,21 +7,23 @@ export default function SplashScreen({ navigation }) {
     const go = async () => {
       try {
         const token = await getToken();
+
         setTimeout(() => {
           if (token) navigation.replace("MainTabs");
-          else navigation.replace("Login");
-        }, 1200);
+          else navigation.replace("Onboarding");
+        }, 3500);
       } catch (e) {
-        navigation.replace("Login");
+        navigation.replace("Onboarding");
       }
     };
+
     go();
-  }, []);
+  }, [navigation]);
 
   return (
     <View style={styles.container}>
       <Image source={require("../assets/logo/logo.png")} style={styles.logo} />
-      <Text style={styles.text}>TapPay</Text>
+      <Text style={styles.text}>KudiPeak</Text>
     </View>
   );
 }

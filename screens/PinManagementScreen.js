@@ -1,179 +1,367 @@
 // tappay/screens/PinManagementScreen.js
-import React, { useEffect, useState, useCallback } from "react";
+// Cash App–like (clean white) Manage PIN screen
+// ✅ Backend/service calls untouched: getPinStatus(), setPin() from ../services/security
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   View,
   Text,
+  StyleSheet,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
+  ActivityIndicator,
+  Alert,
 } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";
+import { Ionicons } from "@expo/vector-icons";
 import { getPinStatus, setPin } from "../services/security";
 
-const isFourDigits = (v) => /^\d{4}$/.test(String(v || ""));
+export default function PinManagementScreen({ navigation, route }) {
+  const next = route?.params?.next; // keep your existing pattern if you use it
 
-export default function PinManagementScreen() {
-  const [loading, setLoading] = useState(true);
-  const [hasPin, setHasPin] = useState(false);
+  // data
+  const [hasPin, setHasPinState] = useState(false);
+
+  // form
   const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
+
+  // show/hide toggles
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+
+  // ui
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  const fetchStatus = useCallback(async () => {
+  const digitsOnly = (v) =>
+    String(v || "")
+      .replace(/[^\d]/g, "")
+      .slice(0, 4);
+
+  const load = useCallback(async () => {
     try {
       setLoading(true);
-      const status = await getPinStatus();
-      setHasPin(Boolean(status));
+      const status = await getPinStatus(); // ✅ unchanged
+      setHasPinState(!!status);
+
+      // reset fields
+      setCurrentPin("");
+      setNewPin("");
+      setConfirmPin("");
+
+      // reset eyes
+      setShowCurrent(false);
+      setShowNew(false);
+      setShowConfirm(false);
     } catch (e) {
-      Alert.alert("Error", "Unable to fetch PIN status.");
+      Alert.alert("Error", e?.message || "Unable to load PIN status.");
+      setHasPinState(false);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchStatus();
-  }, [fetchStatus]);
+    load();
+  }, [load]);
 
-  useFocusEffect(
-    useCallback(() => {
-      fetchStatus();
-    }, [fetchStatus])
-  );
+  const pinsMatch = useMemo(() => newPin === confirmPin, [newPin, confirmPin]);
+
+  const canSave = useMemo(() => {
+    if (saving || loading) return false;
+
+    // must be 4 digits
+    if (!/^\d{4}$/.test(newPin)) return false;
+    if (!/^\d{4}$/.test(confirmPin)) return false;
+    if (!pinsMatch) return false;
+
+    // if user already has a PIN, currentPin is required and must be 4 digits
+    if (hasPin && !/^\d{4}$/.test(currentPin)) return false;
+
+    return true;
+  }, [saving, loading, hasPin, currentPin, newPin, confirmPin, pinsMatch]);
 
   const onSave = async () => {
-    // validations (server requires exactly 4 digits)
-    if (!isFourDigits(newPin)) {
-      Alert.alert("Invalid PIN", "PIN must be exactly 4 digits.");
-      return;
-    }
-    if (newPin !== confirmPin) {
-      Alert.alert("Mismatch", "New PIN and confirmation do not match.");
-      return;
-    }
-    if (hasPin && !isFourDigits(currentPin)) {
-      Alert.alert("Required", "Enter your current 4-digit PIN.");
-      return;
-    }
+    if (!canSave) return;
 
     try {
       setSaving(true);
-      await setPin({ currentPin: hasPin ? currentPin : undefined, newPin });
-      Alert.alert("Success", hasPin ? "PIN updated." : "PIN created.");
-      // clear fields + refresh status
+
+      // ✅ backend call unchanged
+      await setPin({
+        currentPin: hasPin ? currentPin : undefined,
+        newPin,
+      });
+
       setCurrentPin("");
       setNewPin("");
       setConfirmPin("");
-      fetchStatus();
+
+      setShowCurrent(false);
+      setShowNew(false);
+      setShowConfirm(false);
+
+      Alert.alert("Success", "PIN updated successfully.");
+
+      // optional flow continuation
+      if (next) {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: next }],
+        });
+      }
     } catch (e) {
       const msg =
-        e?.response?.data?.error ||
-        e?.message ||
-        "Unable to save PIN. Please try again.";
+        e?.response?.data?.error || e?.message || "Failed to save PIN.";
       Alert.alert("Error", msg);
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading) {
-    return (
-      <View style={[styles.container, { justifyContent: "center" }]}>
-        <ActivityIndicator color="#00C853" />
-      </View>
-    );
-  }
-
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1 }}
+      style={styles.screen}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <View style={styles.container}>
-        <Text style={styles.title}>{hasPin ? "Change PIN" : "Create PIN"}</Text>
-
-        {hasPin && (
-          <TextInput
-            style={styles.input}
-            placeholder="Current PIN"
-            placeholderTextColor="#888"
-            keyboardType="number-pad"
-            secureTextEntry
-            maxLength={4}
-            value={currentPin}
-            onChangeText={setCurrentPin}
-          />
-        )}
-
-        <TextInput
-          style={styles.input}
-          placeholder="New PIN (4 digits)"
-          placeholderTextColor="#888"
-          keyboardType="number-pad"
-          secureTextEntry
-          maxLength={4}
-          value={newPin}
-          onChangeText={setNewPin}
-        />
-
-        <TextInput
-          style={styles.input}
-          placeholder="Confirm New PIN"
-          placeholderTextColor="#888"
-          keyboardType="number-pad"
-          secureTextEntry
-          maxLength={4}
-          value={confirmPin}
-          onChangeText={setConfirmPin}
-        />
-
-        <TouchableOpacity
-          style={[styles.btn, saving && { opacity: 0.6 }]}
-          onPress={onSave}
-          disabled={saving}
-          activeOpacity={0.85}
-        >
-          {saving ? (
-            <ActivityIndicator color="#000" />
-          ) : (
-            <Text style={styles.btnText}>
-              {hasPin ? "Save PIN" : "Create PIN"}
-            </Text>
-          )}
-        </TouchableOpacity>
-
-        <Text style={styles.help}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Header */}
+        <Text style={styles.subtitle}>
           This PIN authorizes transfers. Keep it private.
         </Text>
-      </View>
+
+        <View style={styles.card}>
+          {loading ? (
+            <View style={styles.center}>
+              <ActivityIndicator />
+              <Text style={styles.loadingText}>Loading…</Text>
+            </View>
+          ) : (
+            <>
+              {/* Current PIN (only if hasPin) */}
+              {hasPin && (
+                <View style={{ marginTop: 10 }}>
+                  <Text style={styles.label}>Current PIN</Text>
+
+                  <View style={styles.inputWrap}>
+                    <TextInput
+                      style={styles.input}
+                      value={currentPin}
+                      onChangeText={(v) => setCurrentPin(digitsOnly(v))}
+                      placeholder="Enter current PIN"
+                      placeholderTextColor="#9CA3AF"
+                      keyboardType="number-pad"
+                      secureTextEntry={!showCurrent}
+                      maxLength={4}
+                      editable={!saving}
+                    />
+
+                    <TouchableOpacity
+                      onPress={() => setShowCurrent((v) => !v)}
+                      style={styles.eyeBtn}
+                      activeOpacity={0.85}
+                      disabled={saving}
+                    >
+                      <Ionicons
+                        name={showCurrent ? "eye-off-outline" : "eye-outline"}
+                        size={18}
+                        color="#6B7280"
+                      />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+
+              {/* New PIN */}
+              <View style={{ marginTop: 14 }}>
+                <Text style={styles.label}>New PIN</Text>
+
+                <View style={styles.inputWrap}>
+                  <TextInput
+                    style={styles.input}
+                    value={newPin}
+                    onChangeText={(v) => setNewPin(digitsOnly(v))}
+                    placeholder="4 digits"
+                    placeholderTextColor="#9CA3AF"
+                    keyboardType="number-pad"
+                    secureTextEntry={!showNew}
+                    maxLength={4}
+                    editable={!saving}
+                  />
+
+                  <TouchableOpacity
+                    onPress={() => setShowNew((v) => !v)}
+                    style={styles.eyeBtn}
+                    activeOpacity={0.85}
+                    disabled={saving}
+                  >
+                    <Ionicons
+                      name={showNew ? "eye-off-outline" : "eye-outline"}
+                      size={18}
+                      color="#6B7280"
+                    />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Confirm PIN */}
+              <View style={{ marginTop: 14 }}>
+                <Text style={styles.label}>Confirm new PIN</Text>
+
+                <View style={styles.inputWrap}>
+                  <TextInput
+                    style={styles.input}
+                    value={confirmPin}
+                    onChangeText={(v) => setConfirmPin(digitsOnly(v))}
+                    placeholder="Re-enter new PIN"
+                    placeholderTextColor="#9CA3AF"
+                    keyboardType="number-pad"
+                    secureTextEntry={!showConfirm}
+                    maxLength={4}
+                    editable={!saving}
+                  />
+
+                  <TouchableOpacity
+                    onPress={() => setShowConfirm((v) => !v)}
+                    style={styles.eyeBtn}
+                    activeOpacity={0.85}
+                    disabled={saving}
+                  >
+                    <Ionicons
+                      name={showConfirm ? "eye-off-outline" : "eye-outline"}
+                      size={18}
+                      color="#6B7280"
+                    />
+                  </TouchableOpacity>
+                </View>
+
+                {/* mismatch helper */}
+                {confirmPin.length > 0 && !pinsMatch ? (
+                  <Text style={styles.errorText}>PINs do not match.</Text>
+                ) : null}
+              </View>
+
+              {/* Info */}
+              <View style={styles.hintRow}>
+                <Ionicons
+                  name="information-circle-outline"
+                  size={16}
+                  color="#6B7280"
+                />
+                <Text style={styles.hintText}>
+                  PIN must be exactly 4 digits. Don’t share it with anyone.
+                </Text>
+              </View>
+
+              {/* Save */}
+              <TouchableOpacity
+                style={[
+                  styles.primaryBtn,
+                  (!canSave || saving) && styles.primaryBtnDisabled,
+                ]}
+                onPress={onSave}
+                disabled={!canSave || saving}
+                activeOpacity={0.9}
+              >
+                {saving ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.primaryBtnText}>Save PIN</Text>
+                )}
+              </TouchableOpacity>
+            </>
+          )}
+        </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0B0B0C", padding: 16 },
-  title: { color: "#fff", fontSize: 18, fontWeight: "800", marginBottom: 16 },
-  input: {
-    backgroundColor: "#1C1C1E",
-    color: "#fff",
-    padding: 14,
-    borderRadius: 10,
-    marginBottom: 12,
+  screen: { flex: 1, backgroundColor: "#FFFFFF" },
+  container: { padding: 16, paddingBottom: 28 },
+
+  subtitle: { marginTop: 6, fontSize: 14, color: "#6B7280", lineHeight: 20 },
+
+  card: {
+    marginTop: 14,
     borderWidth: 1,
-    borderColor: "#26282C",
+    borderColor: "#E5E7EB",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
+    padding: 14,
   },
-  btn: {
-    backgroundColor: "#00FF7F",
-    paddingVertical: 14,
-    borderRadius: 12,
+
+  label: { fontSize: 12.5, color: "#6B7280", fontWeight: "800" },
+
+  inputWrap: {
+    marginTop: 8,
+    backgroundColor: "#F3F4F6",
+    borderRadius: 14,
+    flexDirection: "row",
     alignItems: "center",
-    marginTop: 6,
+    paddingRight: 10,
   },
-  btnText: { color: "#000", fontWeight: "800", fontSize: 16 },
-  help: { color: "#8B939E", fontSize: 12, marginTop: 8, textAlign: "center" },
+
+  input: {
+    flex: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    fontSize: 16,
+    color: "#111827",
+  },
+
+  eyeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  errorText: {
+    color: "#B00020",
+    marginTop: 10,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+
+  hintRow: {
+    marginTop: 12,
+    flexDirection: "row",
+    alignItems: "flex-start",
+  },
+  hintText: {
+    marginLeft: 8,
+    color: "#6B7280",
+    fontSize: 12.5,
+    fontWeight: "600",
+    flex: 1,
+    lineHeight: 17,
+  },
+
+  primaryBtn: {
+    marginTop: 16,
+    height: 54,
+    borderRadius: 999,
+    backgroundColor: "#16A34A",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  primaryBtnDisabled: {
+    backgroundColor: "#D1D5DB",
+  },
+  primaryBtnText: { color: "#FFFFFF", fontSize: 16, fontWeight: "900" },
+
+  center: { paddingVertical: 18, alignItems: "center" },
+  loadingText: { marginTop: 10, color: "#6B7280", fontSize: 12.5 },
 });

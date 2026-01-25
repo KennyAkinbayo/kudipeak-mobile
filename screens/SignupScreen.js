@@ -1,18 +1,19 @@
 // tappay/screens/SignupScreen.js
-import React, { useMemo, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { useMemo, useState } from "react";
 import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
+  ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  ActivityIndicator,
-  Alert,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { registerApi } from "../services/auth";
 
 export default function SignupScreen({ navigation }) {
@@ -42,7 +43,7 @@ export default function SignupScreen({ navigation }) {
 
   const passwordsMatch = useMemo(
     () => password === confirm,
-    [password, confirm]
+    [password, confirm],
   );
 
   const canSubmit = useMemo(() => {
@@ -86,8 +87,7 @@ export default function SignupScreen({ navigation }) {
     try {
       setLoading(true);
 
-      // Option A (your choice): register user, then send them to Login.
-      // We do NOT go to PIN screens because register doesn't return token in your backend right now.
+      // ✅ KEEP ORIGINAL BACKEND CALLS
       await registerApi({
         firstName: cleaned.f,
         lastName: cleaned.l,
@@ -103,7 +103,7 @@ export default function SignupScreen({ navigation }) {
             text: "OK",
             onPress: () => navigation.replace("Login"),
           },
-        ]
+        ],
       );
     } catch (e) {
       console.log("Registration error:", e);
@@ -118,13 +118,29 @@ export default function SignupScreen({ navigation }) {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={{ flex: 1, backgroundColor: "#FFFFFF" }}
+      style={styles.screen}
     >
+      {/* Safe top spacing like LoginScreen */}
+      <View style={styles.safeTop} />
+
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
+        {/* ✅ Chime-style back arrow */}
+        <View style={styles.topRow}>
+          <TouchableOpacity
+            onPress={() => navigation.navigate("Onboarding")}
+            activeOpacity={0.85}
+            style={styles.backBtn}
+            disabled={loading}
+          >
+            <Ionicons name="arrow-back" size={26} color="#111827" />
+          </TouchableOpacity>
+        </View>
+
         <View style={{ width: "100%" }}>
           <Text style={styles.title}>Create your account</Text>
           <Text style={styles.subtitle}>
@@ -180,9 +196,10 @@ export default function SignupScreen({ navigation }) {
               style={styles.eyeBtn}
               onPress={() => setShowPassword((p) => !p)}
               disabled={loading}
+              activeOpacity={0.85}
             >
               <Ionicons
-                name={showPassword ? "eye-outline" : "eye-off-outline"}
+                name={showPassword ? "eye-off-outline" : "eye-outline"}
                 size={20}
                 color="#6B6B6B"
               />
@@ -204,9 +221,10 @@ export default function SignupScreen({ navigation }) {
               style={styles.eyeBtn}
               onPress={() => setShowConfirm((p) => !p)}
               disabled={loading}
+              activeOpacity={0.85}
             >
               <Ionicons
-                name={showConfirm ? "eye-outline" : "eye-off-outline"}
+                name={showConfirm ? "eye-off-outline" : "eye-outline"}
                 size={20}
                 color="#6B6B6B"
               />
@@ -234,6 +252,7 @@ export default function SignupScreen({ navigation }) {
             onPress={() => navigation.replace("Login")}
             disabled={loading}
             style={{ marginTop: 16 }}
+            activeOpacity={0.85}
           >
             <Text style={styles.link}>Already have an account? Log in</Text>
           </TouchableOpacity>
@@ -244,6 +263,13 @@ export default function SignupScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: "#FFFFFF" },
+
+  safeTop: {
+    height: Platform.OS === "android" ? (StatusBar.currentHeight || 0) + 8 : 8,
+    backgroundColor: "#FFFFFF",
+  },
+
   container: {
     flex: 1,
     backgroundColor: "#FFFFFF",
@@ -252,7 +278,23 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: "center",
     padding: 20,
+    paddingBottom: 28,
   },
+
+  // NEW: arrow row like LoginScreen
+  topRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 10,
+  },
+  backBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
   title: {
     color: "#000",
     fontSize: 30,

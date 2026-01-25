@@ -1,271 +1,525 @@
-// screens/MoneyScreen.js
-import React, { useEffect, useState, useCallback } from "react";
+// tappay/screens/MoneyScreen.js
+// Cash App–style Money screen (clean cards + hide/show balance)
+// ✅ Theme-aware (light/dark + accent) via ../theme/themeContext
+// ✅ Backend/API logic untouched
+
+import React, { useCallback, useMemo, useState } from "react";
 import {
-  SafeAreaView,
   View,
   Text,
   StyleSheet,
   ScrollView,
+  Pressable,
   RefreshControl,
   ActivityIndicator,
-  TouchableOpacity,
-  Image,
+  StatusBar,
+  Platform,
 } from "react-native";
-import { useNavigation, useFocusEffect } from "@react-navigation/native";
-import { getWalletBalance } from "../services/wallet";
-import { meApi } from "../services/auth";
+import { useFocusEffect } from "@react-navigation/native";
+import { Ionicons } from "@expo/vector-icons";
 import { api } from "../services/api";
+import { useTheme } from "../theme/themeContext";
 
-export default function MoneyScreen() {
-  const navigation = useNavigation();
+const NGN = "₦";
+const MAX_DECIMALS = 0;
+
+function formatNaira(value) {
+  const n = Number(value || 0);
+  try {
+    return (
+      NGN +
+      n.toLocaleString(undefined, {
+        minimumFractionDigits: MAX_DECIMALS,
+        maximumFractionDigits: MAX_DECIMALS,
+      })
+    );
+  } catch {
+    return NGN + String(Math.round(n));
+  }
+}
+
+function maskAmount() {
+  return `••••`;
+}
+
+export default function MoneyScreen({ navigation }) {
+  const { colors, mode } = useTheme();
+  const c = colors;
 
   const [balance, setBalance] = useState(0);
-  const [greetingName, setGreetingName] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState("");
+  const [showBalance, setShowBalance] = useState(true);
 
-  // --- load me (for greeting/avatar) ---
-  const loadMe = useCallback(async () => {
-    try {
-      const me = await meApi();
-      const name =
-        me?.firstName?.trim() ||
-        me?.name?.split(" ")?.[0] ||
-        me?.email?.split("@")?.[0] ||
-        "there";
-      setGreetingName(name);
-    } catch {
-      // non-blocking
-    }
+  const fetchBalance = useCallback(async () => {
+    const res = await api.get("/api/wallet/balance");
+    const b = res?.data?.balance ?? res?.data ?? 0;
+    setBalance(typeof b === "number" ? b : Number(b || 0));
   }, []);
 
-  // --- load balance ---
-  const loadBalance = useCallback(async () => {
+  const load = useCallback(async () => {
     try {
-      setError("");
       setLoading(true);
-      const data = await getWalletBalance(); // { balance }
-      setBalance(Number(data?.balance || 0));
-    } catch (e) {
-      setError("Can’t reach server. Pull to refresh.");
+      await fetchBalance();
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
-  }, []);
+  }, [fetchBalance]);
 
-  // initial load
-  useEffect(() => {
-    loadMe();
-    loadBalance();
-  }, [loadMe, loadBalance]);
-
-  // refresh when screen gains focus
   useFocusEffect(
     useCallback(() => {
-      loadBalance();
-    }, [loadBalance])
+      load();
+    }, [load])
   );
 
-  const onRefresh = () => {
-    setRefreshing(true);
-    loadBalance();
+  const onRefresh = useCallback(async () => {
+    try {
+      setRefreshing(true);
+      await fetchBalance();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [fetchBalance]);
+
+  const displayBalance = useMemo(() => {
+    return showBalance ? formatNaira(balance) : maskAmount();
+  }, [showBalance, balance]);
+
+  const go = (routeName) => {
+    try {
+      navigation.navigate(routeName);
+    } catch (e) {
+      console.log("Navigation error:", e?.message);
+    }
   };
 
-  const formattedBalance = `₦${balance.toLocaleString()}`;
+  const topPad = Platform.OS === "android" ? StatusBar.currentHeight || 0 : 0;
+
+  const statusBarStyle = mode === "dark" ? "light-content" : "dark-content";
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <View
+      style={[
+        styles.screen,
+        { backgroundColor: c.background, paddingTop: topPad },
+      ]}
+    >
+      <StatusBar barStyle={statusBarStyle} backgroundColor={c.background} />
+
       <ScrollView
-        style={styles.container}
-        contentContainerStyle={{ padding: 16 }}
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor="#00C244"
-          />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        {/* Top bar */}
-        <View style={styles.topbar}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>
-              {String(greetingName || "U")
-                .slice(0, 2)
-                .toUpperCase()}
-            </Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.welcome}>
-              Hi, {greetingName} <Text>👋</Text>
-            </Text>
-            <Text style={styles.welcomeSub}>Welcome back to TapPay</Text>
-          </View>
+        {/* Header card */}
+        <View
+          style={[
+            styles.headerCard,
+            { backgroundColor: c.card, borderColor: c.cardBorder },
+          ]}
+        >
+          <View style={styles.headerRow}>
+            <Pressable
+              onPress={() => {
+                // Optional: tap to open balance details later
+                // go("BalanceDetails");
+              }}
+              style={styles.headerLeft}
+              android_ripple={{
+                color: mode === "dark" ? "#FFFFFF10" : "#00000010",
+                borderless: false,
+              }}
+            >
+              <Text style={[styles.headerLabel, { color: c.text }]}>
+                Cash balance
+              </Text>
+              <Ionicons name="chevron-forward" size={18} color={c.text} />
+            </Pressable>
 
-          {/* you removed the TapPay icon; keeping placeholder in case you add it later */}
-          {/* <Image source={require("../assets/tappay-icon.png")} style={styles.logo} /> */}
-        </View>
-
-        {/* Error banner */}
-        {error ? (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorText}>{error}</Text>
+            <Pressable
+              onPress={() => setShowBalance((s) => !s)}
+              hitSlop={10}
+              style={styles.eyeBtn}
+            >
+              <Ionicons
+                name={showBalance ? "eye-off-outline" : "eye-outline"}
+                size={22}
+                color={c.text}
+              />
+            </Pressable>
           </View>
-        ) : null}
-
-        {/* Balance card */}
-        <View style={styles.balanceCard}>
-          <Text style={styles.balanceLabel}>Balance</Text>
 
           {loading ? (
-            <ActivityIndicator color="#00C244" style={{ marginVertical: 12 }} />
+            <View style={{ paddingVertical: 12 }}>
+              <ActivityIndicator color={c.text} />
+            </View>
           ) : (
-            <Text style={styles.balanceAmount}>{formattedBalance}</Text>
+            <Text style={[styles.amount, { color: c.text }]}>
+              {displayBalance}
+            </Text>
           )}
 
-          {/* 2×2 BUTTON GRID */}
-          <View style={styles.cardButtons}>
-            <TouchableOpacity
-              style={styles.primaryBtn}
-              onPress={() => navigation.navigate("SendMoney")}
-            >
-              <Text style={styles.primaryBtnText}>Send</Text>
-            </TouchableOpacity>
+          <Text style={[styles.subText, { color: c.mutedText }]}>
+            Quick access to send, receive, and manage your wallet.
+          </Text>
 
-            <TouchableOpacity
-              style={styles.secondaryBtn}
-              onPress={() => navigation.navigate("RequestMoney")}
+          {/* Primary pill buttons */}
+          <View style={styles.pillRow}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.pill,
+                {
+                  backgroundColor: c.inputBackground,
+                  borderColor: c.cardBorder,
+                },
+                pressed && styles.pressed,
+              ]}
+              onPress={() => go("AddCash")}
             >
-              <Text style={styles.secondaryBtnText}>Request</Text>
-            </TouchableOpacity>
+              <Text style={[styles.pillText, { color: c.text }]}>Add cash</Text>
+            </Pressable>
 
-            <TouchableOpacity
-              style={styles.secondaryBtn}
-              onPress={() => navigation.navigate("Withdraw")} // ✅ old route name
+            <Pressable
+              style={({ pressed }) => [
+                styles.pill,
+                {
+                  backgroundColor: c.inputBackground,
+                  borderColor: c.cardBorder,
+                },
+                pressed && styles.pressed,
+              ]}
+              onPress={() => go("Withdraw")}
             >
-              <Text style={styles.secondaryBtnText}>Cash Out</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.secondaryBtn}
-              onPress={() => navigation.navigate("AddCash")} // ✅ old route name
-            >
-              <Text style={styles.secondaryBtnText}>Add Cash</Text>
-            </TouchableOpacity>
+              <Text style={[styles.pillText, { color: c.text }]}>Withdraw</Text>
+            </Pressable>
           </View>
         </View>
 
-        <Text style={styles.tip}>
-          Tip: After a transfer or cash out, this tab auto-refreshes when it
-          regains focus.
-        </Text>
+        {/* Quick actions (Send / Request) */}
+        <View style={styles.quickRow}>
+          <Pressable
+            style={({ pressed }) => [
+              styles.quickCard,
+              { backgroundColor: c.card, borderColor: c.cardBorder },
+              pressed && styles.pressed,
+            ]}
+            onPress={() => go("SendMoney")}
+          >
+            <View
+              style={[
+                styles.quickIconWrap,
+                {
+                  backgroundColor:
+                    mode === "dark" ? c.inputBackground : "#E9FBF2",
+                },
+              ]}
+            >
+              <Ionicons name="arrow-up-outline" size={22} color={c.accent} />
+            </View>
+            <Text style={[styles.quickTitle, { color: c.text }]}>Send</Text>
+            <Text style={[styles.quickSub, { color: c.mutedText }]}>
+              Wallet or bank
+            </Text>
+          </Pressable>
+
+          <Pressable
+            style={({ pressed }) => [
+              styles.quickCard,
+              { backgroundColor: c.card, borderColor: c.cardBorder },
+              pressed && styles.pressed,
+            ]}
+            onPress={() => go("RequestMoney")}
+          >
+            <View
+              style={[
+                styles.quickIconWrap,
+                {
+                  backgroundColor:
+                    mode === "dark" ? c.inputBackground : "#E9FBF2",
+                },
+              ]}
+            >
+              <Ionicons name="arrow-down-outline" size={22} color={c.accent} />
+            </View>
+            <Text style={[styles.quickTitle, { color: c.text }]}>Request</Text>
+            <Text style={[styles.quickSub, { color: c.mutedText }]}>
+              Ask for money
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* Feature cards (MVP placeholders) */}
+        <View style={styles.sectionTitleRow}>
+          <Text style={[styles.sectionTitle, { color: c.text }]}>
+            More for you
+          </Text>
+        </View>
+
+        <Pressable
+          style={({ pressed }) => [
+            styles.bigCard,
+            { backgroundColor: c.card, borderColor: c.cardBorder },
+            pressed && styles.pressed,
+          ]}
+          onPress={() => go("LinkedBanks")}
+        >
+          <View style={styles.bigCardRow}>
+            <View style={styles.bigCardLeft}>
+              <View
+                style={[
+                  styles.bigIcon,
+                  {
+                    backgroundColor: c.inputBackground,
+                    borderColor: c.cardBorder,
+                  },
+                ]}
+              >
+                <Ionicons name="business-outline" size={22} color={c.text} />
+              </View>
+              <View>
+                <Text style={[styles.bigTitle, { color: c.text }]}>
+                  Linked banks
+                </Text>
+                <Text style={[styles.bigSub, { color: c.mutedText }]}>
+                  Manage bank connections
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={c.mutedText} />
+          </View>
+        </Pressable>
+
+        <Pressable
+          style={({ pressed }) => [
+            styles.bigCard,
+            { backgroundColor: c.card, borderColor: c.cardBorder },
+            pressed && styles.pressed,
+          ]}
+          onPress={() => go("Limits")}
+        >
+          <View style={styles.bigCardRow}>
+            <View style={styles.bigCardLeft}>
+              <View
+                style={[
+                  styles.bigIcon,
+                  {
+                    backgroundColor: c.inputBackground,
+                    borderColor: c.cardBorder,
+                  },
+                ]}
+              >
+                <Ionicons name="speedometer-outline" size={22} color={c.text} />
+              </View>
+              <View>
+                <Text style={[styles.bigTitle, { color: c.text }]}>Limits</Text>
+                <Text style={[styles.bigSub, { color: c.mutedText }]}>
+                  Set transfer limits
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={c.mutedText} />
+          </View>
+        </Pressable>
+
+        <Pressable
+          style={({ pressed }) => [
+            styles.bigCard,
+            { backgroundColor: c.card, borderColor: c.cardBorder },
+            pressed && styles.pressed,
+          ]}
+          onPress={() => go("Notifications")}
+        >
+          <View style={styles.bigCardRow}>
+            <View style={styles.bigCardLeft}>
+              <View
+                style={[
+                  styles.bigIcon,
+                  {
+                    backgroundColor: c.inputBackground,
+                    borderColor: c.cardBorder,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name="notifications-outline"
+                  size={22}
+                  color={c.text}
+                />
+              </View>
+              <View>
+                <Text style={[styles.bigTitle, { color: c.text }]}>
+                  Notifications
+                </Text>
+                <Text style={[styles.bigSub, { color: c.mutedText }]}>
+                  Alerts & preferences
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={c.mutedText} />
+          </View>
+        </Pressable>
+
+        <View style={{ height: 22 }} />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
+  screen: { flex: 1 },
+
   container: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
+    padding: 16,
+    paddingBottom: 24,
   },
 
-  // Top bar
-  topbar: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  avatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: "#E6F7EE",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 10,
-    borderWidth: 1,
-    borderColor: "#C5EED7",
-  },
-  avatarText: { color: "#00C244", fontWeight: "800" },
-  welcome: { color: "#111827", fontSize: 20, fontWeight: "900" },
-  welcomeSub: { color: "#6B7280", marginTop: 2, fontSize: 12 },
-  logo: { width: 26, height: 26, marginLeft: 10, opacity: 0.95 },
-
-  // Error banner
-  errorBanner: {
-    backgroundColor: "#FEF2F2",
-    borderColor: "#FECACA",
-    borderWidth: 1,
-    padding: 10,
-    borderRadius: 12,
-    marginBottom: 12,
-  },
-  errorText: { color: "#991B1B", fontSize: 13 },
-
-  // Balance card
-  balanceCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
+  headerCard: {
+    borderRadius: 28,
     padding: 18,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
     shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 3,
+    shadowOpacity: 0.08,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 2,
   },
-  balanceLabel: {
-    color: "#6B7280",
-    fontSize: 14,
-    marginBottom: 4,
-  },
-  balanceAmount: {
-    color: "#111827",
-    fontSize: 40,
-    fontWeight: "900",
-    marginBottom: 20,
-  },
-
-  // Buttons grid
-  cardButtons: {
+  headerRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
+    alignItems: "center",
     justifyContent: "space-between",
   },
-  primaryBtn: {
-    width: "48%",
-    backgroundColor: "#00C244",
-    borderRadius: 16,
-    paddingVertical: 14,
+  headerLeft: {
+    flexDirection: "row",
     alignItems: "center",
-    marginBottom: 10,
+    gap: 6,
+    paddingVertical: 6,
+    paddingRight: 6,
   },
-  primaryBtnText: { color: "#FFFFFF", fontSize: 16, fontWeight: "800" },
-
-  secondaryBtn: {
-    width: "48%",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    paddingVertical: 14,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    marginBottom: 10,
+  headerLabel: {
+    fontSize: 16,
+    fontWeight: "700",
   },
-  secondaryBtnText: { color: "#111827", fontSize: 16, fontWeight: "700" },
+  eyeBtn: {
+    padding: 6,
+    borderRadius: 999,
+  },
 
-  tip: {
-    color: "#6B7280",
+  amount: {
+    marginTop: 6,
+    fontSize: 52,
+    fontWeight: "900",
+    letterSpacing: -1,
+  },
+  subText: {
+    marginTop: 8,
+    fontSize: 14,
+  },
+
+  pillRow: {
     marginTop: 16,
-    fontSize: 12,
-    lineHeight: 18,
-    paddingHorizontal: 16,
+    flexDirection: "row",
+    gap: 12,
+  },
+  pill: {
+    flex: 1,
+    borderRadius: 999,
+    paddingVertical: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+  },
+  pillText: {
+    fontSize: 16,
+    fontWeight: "800",
+  },
+
+  quickRow: {
+    marginTop: 14,
+    flexDirection: "row",
+    gap: 12,
+  },
+  quickCard: {
+    flex: 1,
+    borderRadius: 22,
+    padding: 16,
+    borderWidth: 1,
+    shadowColor: "#000",
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 1,
+  },
+  quickIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 10,
+  },
+  quickTitle: {
+    fontSize: 18,
+    fontWeight: "900",
+  },
+  quickSub: {
+    marginTop: 2,
+    fontSize: 13,
+  },
+
+  sectionTitleRow: {
+    marginTop: 18,
+    marginBottom: 8,
+    paddingHorizontal: 2,
+  },
+  sectionTitle: {
+    fontSize: 26,
+    fontWeight: "900",
+    letterSpacing: -0.5,
+  },
+
+  bigCard: {
+    borderRadius: 26,
+    padding: 16,
+    marginTop: 12,
+    borderWidth: 1,
+    shadowColor: "#000",
+    shadowOpacity: 0.05,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 1,
+  },
+  bigCardRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  bigCardLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    flex: 1,
+    paddingRight: 10,
+  },
+  bigIcon: {
+    width: 46,
+    height: 46,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+  },
+  bigTitle: {
+    fontSize: 16,
+    fontWeight: "900",
+  },
+  bigSub: {
+    marginTop: 2,
+    fontSize: 13,
+  },
+
+  pressed: {
+    opacity: 0.75,
   },
 });

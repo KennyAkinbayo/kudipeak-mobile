@@ -67,3 +67,20 @@ export async function toggleRequirePin(requirePin) {
     throw asError(e, "Failed to update PIN requirement");
   }
 }
+
+/**
+ * PUT /api/auth/change-password
+ * body: { currentPassword, newPassword }
+ * -> returns { ok: true } (or whatever your backend returns)
+ */
+export async function changePassword({ currentPassword, newPassword }) {
+  try {
+    const res = await api.put("/api/auth/change-password", {
+      currentPassword,
+      newPassword,
+    });
+    return res.data;
+  } catch (e) {
+    throw asError(e, "Could not change password");
+  }
+}

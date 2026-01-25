@@ -1,5 +1,11 @@
-// AddBankScreen.js
-import React, { useEffect, useMemo, useRef, useState } from "react";
+// tappay/screens/AddBankScreen.js
+import React, {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useCallback,
+} from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -14,12 +20,13 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
 
 import {
   fetchNigerianBanks,
   resolveBankAccount,
   addLinkedBank,
-  getLinkedBanks, // ✅ NEW
+  getLinkedBanks,
 } from "../services/banks";
 
 export default function AddBankScreen({ navigation }) {
@@ -35,18 +42,21 @@ export default function AddBankScreen({ navigation }) {
   const [accountName, setAccountName] = useState("");
   const [resolving, setResolving] = useState(false);
 
-  // ✅ UX states (you already asked for these)
+  // ✅ UX states
   const [showError, setShowError] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
 
-  // ✅ NEW: linked banks cache (for duplicate checking)
+  // ✅ linked banks cache (for duplicate checking)
   const [linkedBanks, setLinkedBanks] = useState([]);
   const [loadingLinkedBanks, setLoadingLinkedBanks] = useState(true);
+
+  // ✅ prevent double submit
+  const [submitting, setSubmitting] = useState(false);
 
   const searchInputRef = useRef(null);
   const errorTimerRef = useRef(null);
 
-  // Load Paystack banks list
+  // Load Paystack banks list (once)
   useEffect(() => {
     let mounted = true;
 
@@ -69,29 +79,29 @@ export default function AddBankScreen({ navigation }) {
     };
   }, []);
 
-  // ✅ NEW: Load existing linked banks from DB
-  useEffect(() => {
-    let mounted = true;
+  // ✅ load linked banks (every time screen becomes active)
+  const loadLinkedBanks = useCallback(async () => {
+    try {
+      setLoadingLinkedBanks(true);
+      const res = await getLinkedBanks();
 
-    (async () => {
-      try {
-        setLoadingLinkedBanks(true);
-        const list = await getLinkedBanks();
-        if (!mounted) return;
-        setLinkedBanks(Array.isArray(list) ? list : []);
-      } catch (e) {
-        console.log("Failed to load linked banks:", e?.message || e);
-        if (!mounted) return;
-        setLinkedBanks([]);
-      } finally {
-        if (mounted) setLoadingLinkedBanks(false);
-      }
-    })();
+      // supports: [] OR {banks:[...]}
+      const list = Array.isArray(res) ? res : res?.banks;
 
-    return () => {
-      mounted = false;
-    };
+      setLinkedBanks(Array.isArray(list) ? list : []);
+    } catch (e) {
+      console.log("Failed to load linked banks:", e?.message || e);
+      setLinkedBanks([]);
+    } finally {
+      setLoadingLinkedBanks(false);
+    }
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadLinkedBanks();
+    }, [loadLinkedBanks])
+  );
 
   // Dedupe banks defensively
   const uniqueBanks = useMemo(() => {
@@ -123,7 +133,7 @@ export default function AddBankScreen({ navigation }) {
 
   const canResolve = !!selectedBankCode && accountNumber.length === 10;
 
-  // ✅ NEW: duplicate detection (frontend)
+  // ✅ duplicate detection (frontend)
   const isDuplicate = useMemo(() => {
     const bankCode = String(selectedBankCode || "").trim();
     const acct = String(accountNumber || "")
@@ -136,7 +146,6 @@ export default function AddBankScreen({ navigation }) {
     return (linkedBanks || []).some((b) => {
       const bCode = String(b?.bankCode ?? b?.bank_code ?? b?.code ?? "").trim();
 
-      // some DB rows might store full account number OR last4/accountLast4
       const bAcct = String(b?.accountNumber ?? b?.account_number ?? "")
         .replace(/\D/g, "")
         .slice(0, 10);
@@ -150,11 +159,7 @@ export default function AddBankScreen({ navigation }) {
       ).replace(/\D/g, "");
 
       const sameBank = bCode && bCode === bankCode;
-
-      // if DB stores full account number, use it
       const sameAcct = bAcct && bAcct.length === 10 && bAcct === acct;
-
-      // otherwise use last4 fallback
       const sameLast4 = bLast4 && bLast4 === last4;
 
       return sameBank && (sameAcct || sameLast4);
@@ -197,18 +202,19 @@ export default function AddBankScreen({ navigation }) {
     }
   };
 
-  // Auto-resolve when ready (but don't bother resolving if duplicate already)
+  // Auto-resolve when ready (skip if duplicate)
   useEffect(() => {
     if (canResolve && !isDuplicate) handleResolve();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedBankCode, accountNumber, isDuplicate]);
 
   const handleAddBank = async () => {
+    if (submitting) return;
+
     if (!selectedBank) return Alert.alert("Missing", "Please select a bank.");
     if (accountNumber.length !== 10)
       return Alert.alert("Invalid", "Account number must be 10 digits.");
 
-    // ✅ block duplicates in frontend
     if (isDuplicate) {
       return Alert.alert(
         "Already linked",
@@ -224,6 +230,8 @@ export default function AddBankScreen({ navigation }) {
     }
 
     try {
+      setSubmitting(true);
+
       const result = await addLinkedBank({
         bankName: selectedBank.name,
         bankCode: String(selectedBank.code),
@@ -238,11 +246,34 @@ export default function AddBankScreen({ navigation }) {
         );
       }
 
-      Alert.alert("Success", "Bank linked successfully.");
-      navigation.goBack();
+      Alert.alert("Success", "Bank linked successfully.", [
+        {
+          text: "OK",
+          onPress: () => {
+            // ✅ go back; LinkedBanksScreen useFocusEffect will refresh
+            navigation.goBack();
+          },
+        },
+      ]);
     } catch (e) {
+      const status = e?.response?.status;
+      const msg =
+        e?.response?.data?.error ||
+        e?.response?.data?.message ||
+        e?.message ||
+        "Failed to link bank";
+
+      if (status === 409) {
+        Alert.alert("Already linked", msg || "This bank is already linked.");
+        // refresh local cache in case it was added elsewhere
+        loadLinkedBanks();
+        return;
+      }
+
       console.log("Add bank failed:", e?.response?.data || e?.message || e);
-      Alert.alert("Error", "Failed to link bank");
+      Alert.alert("Error", msg);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -258,13 +289,12 @@ export default function AddBankScreen({ navigation }) {
     setBankSearch("");
   };
 
-  // ✅ Add button disabled if:
-  // - account name not resolved, OR
-  // - duplicate, OR
-  // - currently verifying, OR
-  // - currently loading linked banks (optional but safer)
   const addDisabled =
-    !accountName || isDuplicate || resolving || loadingLinkedBanks;
+    !accountName ||
+    isDuplicate ||
+    resolving ||
+    loadingLinkedBanks ||
+    submitting;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -310,18 +340,15 @@ export default function AddBankScreen({ navigation }) {
               const value = t.replace(/[^0-9]/g, "").slice(0, 10);
               setAccountNumber(value);
 
-              // clear any previous error + timer
               setShowError(false);
               if (errorTimerRef.current) clearTimeout(errorTimerRef.current);
 
-              // delayed error when <10 digits
               if (value.length > 0 && value.length < 10) {
                 errorTimerRef.current = setTimeout(() => {
                   setShowError(true);
                 }, 1200);
               }
 
-              // clear resolved name when user edits
               setAccountName("");
             }}
           />
@@ -341,21 +368,18 @@ export default function AddBankScreen({ navigation }) {
             ) : null}
           </View>
 
-          {/* Length error */}
           {showError ? (
             <Text style={styles.errorText}>
               Account number should be 10 characters
             </Text>
           ) : null}
 
-          {/* Duplicate error */}
           {isDuplicate ? (
             <Text style={styles.errorText}>
               This account is already linked to your profile
             </Text>
           ) : null}
 
-          {/* Add button */}
           <Pressable
             onPress={handleAddBank}
             style={({ pressed }) => [
@@ -366,7 +390,11 @@ export default function AddBankScreen({ navigation }) {
             disabled={addDisabled}
           >
             <Text style={styles.buttonText}>
-              {loadingLinkedBanks ? "Checking…" : "Add Cash-out Bank"}
+              {loadingLinkedBanks
+                ? "Checking…"
+                : submitting
+                ? "Adding…"
+                : "Add Cash-out Bank"}
             </Text>
           </Pressable>
         </View>

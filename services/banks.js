@@ -4,6 +4,7 @@ import { api } from "./api";
 /** Linked banks in your DB */
 export async function getLinkedBanks() {
   const res = await api.get("/api/banks");
+  // Supports: { banks: [...] } OR just [...]
   return res.data?.banks ?? res.data ?? [];
 }
 
@@ -45,7 +46,7 @@ export async function resolveBankAccount(accountNumber, bankCode) {
  * Link bank in your DB.
  * IMPORTANT:
  * - Success create returns 201
- * - Duplicate returns 409 { error: "Bank already linked" }
+ * - Duplicate returns 409 { error: "Bank already linked", duplicate: true, bank?: {...} }
  */
 export async function addLinkedBank({
   bankName,
@@ -61,27 +62,26 @@ export async function addLinkedBank({
       accountNumber,
     });
 
-    // Created successfully (201)
     return {
       bank: res.data?.bank ?? null,
-      duplicate: false,
-      message: "Bank linked",
+      duplicate: !!res.data?.duplicate, // if backend sends it
+      message: res.data?.message || "Bank linked",
     };
   } catch (e) {
     const status = e?.response?.status;
-    const errorMsg = e?.response?.data?.error || e?.message || "Failed";
 
-    // Duplicate (409) -> normalize so UI can show friendly message
+    // ✅ Duplicate (409) -> return a clean, UI-friendly object (no throw)
     if (status === 409) {
       return {
         bank: e?.response?.data?.bank ?? null,
         duplicate: true,
-        message: "Bank already linked",
+        message: e?.response?.data?.error || "Bank already linked",
       };
     }
 
-    // Other errors should still throw so caller can show real error
-    throw new Error(errorMsg);
+    // ✅ For ALL other errors: do NOT wrap/replace the error.
+    // This preserves e.response.data.error so the UI can show real messages.
+    throw e;
   }
 }
 

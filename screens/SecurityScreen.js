@@ -1,306 +1,185 @@
 // tappay/screens/SecurityScreen.js
-import React, { useCallback, useEffect, useState } from "react";
+// Cash App-like Security hub (MVP)
+// - No PIN toggle (PIN is always required for transfers/cash-outs)
+// - Routes to Manage PIN + Change Password
+// - 2FA is a placeholder (Coming soon)
+
+import React from "react";
 import {
   View,
   Text,
   StyleSheet,
-  ActivityIndicator,
+  ScrollView,
   TouchableOpacity,
   Alert,
-  TextInput,
-  ScrollView,
-  Switch,
-  KeyboardAvoidingView,
   Platform,
+  StatusBar,
 } from "react-native";
-import { api } from "../services/api"; // <-- for /api/user/me
-import {
-  getPinStatus,
-  toggleRequirePin,
-  changePassword,
-} from "../services/security";
+import { useNavigation } from "@react-navigation/native";
+import { Ionicons } from "@expo/vector-icons";
 
 export default function SecurityScreen() {
-  // data
-  const [hasPin, setHasPin] = useState(false);
-  const [requirePin, setRequirePin] = useState(false);
+  const navigation = useNavigation();
 
-  // ui
-  const [loading, setLoading] = useState(true);
-  const [savingRequire, setSavingRequire] = useState(false);
-  const [bannerError, setBannerError] = useState(""); // <-- non-blocking error
-
-  // change password form
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmNew, setConfirmNew] = useState("");
-  const [changing, setChanging] = useState(false);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setBannerError("");
-
-    const results = await Promise.allSettled([
-      getPinStatus(), // -> boolean
-      api.get("/api/user/me"), // -> { data: { requirePin: boolean } }
-    ]);
-
-    // PIN status
-    const pinRes = results[0];
-    if (pinRes.status === "fulfilled") {
-      setHasPin(Boolean(pinRes.value));
-    } else {
-      setHasPin(false);
-      setBannerError("Some security settings failed to load.");
-    }
-
-    // requirePin
-    const meRes = results[1];
-    if (meRes.status === "fulfilled") {
-      const rp = !!meRes.value?.data?.requirePin;
-      setRequirePin(rp);
-    } else {
-      setRequirePin(false);
-      setBannerError("Some security settings failed to load.");
-    }
-
-    setLoading(false);
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const onToggleRequire = async (next) => {
+  const go = (routeName) => {
     try {
-      setSavingRequire(true);
-      const result = await toggleRequirePin(next); // PATCH /api/user/pin/require
-      setRequirePin(!!result?.requirePin);
-    } catch {
-      Alert.alert("Error", "Could not update PIN requirement.");
-    } finally {
-      setSavingRequire(false);
-    }
-  };
-
-  const onChangePassword = async () => {
-    if (!currentPassword || !newPassword || !confirmNew) {
-      Alert.alert("Missing fields", "Fill current, new and confirm password.");
-      return;
-    }
-    if (newPassword.length < 6) {
-      Alert.alert(
-        "Weak password",
-        "New password must be at least 6 characters."
-      );
-      return;
-    }
-    if (newPassword !== confirmNew) {
-      Alert.alert("Mismatch", "New password and confirmation do not match.");
-      return;
-    }
-
-    try {
-      setChanging(true);
-      await changePassword({ currentPassword, newPassword }); // PUT /api/auth/change-password
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmNew("");
-      Alert.alert("Success", "Password changed successfully.");
+      navigation.navigate(routeName);
     } catch (e) {
-      const msg =
-        e?.response?.data?.error || e?.message || "Failed to change password.";
-      Alert.alert("Error", msg);
-    } finally {
-      setChanging(false);
+      Alert.alert("Coming soon", "This screen is not available yet.");
     }
   };
+
+  const Row = ({ icon, title, subtitle, onPress, rightText, disabled }) => (
+    <TouchableOpacity
+      activeOpacity={0.85}
+      onPress={disabled ? undefined : onPress}
+      style={[styles.row, disabled && { opacity: 0.55 }]}
+    >
+      <View style={styles.rowLeft}>
+        <View style={styles.iconWrap}>
+          <Ionicons name={icon} size={18} color="#0B0F14" />
+        </View>
+
+        <View style={{ flex: 1 }}>
+          <Text style={styles.rowTitle}>{title}</Text>
+          {!!subtitle && <Text style={styles.rowSubtitle}>{subtitle}</Text>}
+        </View>
+      </View>
+
+      <View style={styles.rowRight}>
+        {!!rightText && <Text style={styles.rightText}>{rightText}</Text>}
+        <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+      </View>
+    </TouchableOpacity>
+  );
+
+  const Divider = () => <View style={styles.divider} />;
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: "#0B0B0C" }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
-      <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>Security</Text>
+    <View style={styles.screen}>
+      {/* Prevent top status icons from overlapping content on Android */}
+      <View style={styles.safeTop} />
 
-        {/* Inline, non-blocking banner instead of modal alert */}
-        {!!bannerError && (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorText}>{bannerError}</Text>
-          </View>
-        )}
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={styles.subtitle}>
+          Your PIN is required to authorize all transfers and cash-outs on
+          kudiPeak.
+        </Text>
 
-        {loading ? (
-          <View style={{ paddingVertical: 20 }}>
-            <ActivityIndicator color="#00C853" />
-          </View>
-        ) : (
-          <>
-            {/* PIN section */}
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>PIN Settings</Text>
+        <View style={styles.card}>
+          <Row
+            icon="key-outline"
+            title="Manage PIN"
+            subtitle="Change your transaction PIN (required for transfers)."
+            onPress={() => go("PinManagement")}
+          />
+          <Divider />
+          <Row
+            icon="lock-closed-outline"
+            title="Change password"
+            subtitle="Update your login password."
+            onPress={() => go("ChangePassword")}
+          />
+          <Divider />
+          <Row
+            icon="shield-checkmark-outline"
+            title="Two‑factor authentication"
+            subtitle="Extra security for your account (coming soon)."
+            onPress={() => go("TwoFactor")}
+            disabled
+          />
+        </View>
 
-              <View style={styles.rowBetween}>
-                <View style={{ flex: 1, paddingRight: 10 }}>
-                  <Text style={styles.label}>Require PIN to send/cash out</Text>
-                  <Text style={styles.meta}>
-                    {hasPin
-                      ? "Toggle whether a PIN is required for transfers and cash outs."
-                      : "You don’t have a PIN set yet. Set one in Manage PIN."}
-                  </Text>
-                </View>
+        <View style={styles.noteBox}>
+          <Ionicons
+            name="information-circle-outline"
+            size={18}
+            color="#0B0F14"
+          />
+          <Text style={styles.noteText}>
+            kudiPeak will never ask you to share your PIN or password.
+          </Text>
+        </View>
 
-                {savingRequire ? (
-                  <ActivityIndicator color="#00C853" />
-                ) : (
-                  <Switch
-                    value={requirePin}
-                    onValueChange={onToggleRequire}
-                    disabled={!hasPin}
-                    thumbColor={requirePin ? "#00FF7F" : "#E7E7E7"}
-                    trackColor={{ true: "#174E39", false: "#2A2D31" }}
-                  />
-                )}
-              </View>
-
-              <TouchableOpacity
-                style={styles.linkBtn}
-                onPress={() =>
-                  Alert.alert(
-                    "Tip",
-                    "Use Profile → Manage PIN to create or change your PIN."
-                  )
-                }
-              >
-                <Text style={styles.linkText}>Manage PIN</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Change password */}
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Change Password</Text>
-
-              <Text style={styles.inputLabel}>Current Password</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Enter current password"
-                placeholderTextColor="#8B939E"
-                value={currentPassword}
-                onChangeText={setCurrentPassword}
-                secureTextEntry
-                autoCapitalize="none"
-              />
-
-              <Text style={styles.inputLabel}>New Password</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Enter new password (min 6 chars)"
-                placeholderTextColor="#8B939E"
-                value={newPassword}
-                onChangeText={setNewPassword}
-                secureTextEntry
-                autoCapitalize="none"
-              />
-
-              <Text style={styles.inputLabel}>Confirm New Password</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Re-enter new password"
-                placeholderTextColor="#8B939E"
-                value={confirmNew}
-                onChangeText={setConfirmNew}
-                secureTextEntry
-                autoCapitalize="none"
-              />
-
-              <TouchableOpacity
-                style={[styles.primaryBtn, changing && { opacity: 0.6 }]}
-                onPress={onChangePassword}
-                disabled={changing}
-                activeOpacity={0.85}
-              >
-                {changing ? (
-                  <ActivityIndicator color="#000" />
-                ) : (
-                  <Text style={styles.primaryBtnText}>Update Password</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </>
-        )}
+        <View style={{ height: 18 }} />
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16 },
-  title: { color: "#FFF", fontSize: 20, fontWeight: "900", marginBottom: 12 },
+  screen: { flex: 1, backgroundColor: "#FFFFFF" },
 
-  errorBanner: {
-    backgroundColor: "#3A1212",
-    borderColor: "#5A1C1C",
-    borderWidth: 1,
-    padding: 10,
-    borderRadius: 12,
-    marginBottom: 10,
+  safeTop: {
+    height:
+      Platform.OS === "android" ? (StatusBar.currentHeight || 0) + 10 : 10,
+    backgroundColor: "#FFFFFF",
   },
-  errorText: { color: "#FF6B6B", fontWeight: "700" },
+
+  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  content: { paddingHorizontal: 16, paddingBottom: 24 },
+
+  subtitle: { fontSize: 14, color: "#6B7280", lineHeight: 20 },
 
   card: {
-    backgroundColor: "#121315",
-    borderRadius: 16,
+    marginTop: 16,
     borderWidth: 1,
-    borderColor: "#26282C",
-    padding: 16,
-    marginBottom: 14,
-  },
-  cardTitle: {
-    color: "#FFF",
-    fontSize: 16,
-    fontWeight: "900",
-    marginBottom: 10,
+    borderColor: "#E5E7EB",
+    borderRadius: 18,
+    overflow: "hidden",
+    backgroundColor: "#FFFFFF",
   },
 
-  rowBetween: {
+  row: {
+    paddingVertical: 14,
+    paddingHorizontal: 12,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  label: { color: "#E6E6E6", fontSize: 14, fontWeight: "700" },
-  meta: { color: "#9AA0A6", fontSize: 12, marginTop: 4 },
 
-  linkBtn: {
-    alignSelf: "flex-start",
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 10,
-    backgroundColor: "#1C1D20",
-    borderWidth: 1,
-    borderColor: "#2E3237",
-    marginTop: 12,
-  },
-  linkText: { color: "#E6E6E6", fontWeight: "800", fontSize: 12 },
-
-  inputLabel: { color: "#B8BFC6", fontSize: 12, marginTop: 8, marginBottom: 6 },
-  input: {
-    backgroundColor: "#1A1B1E",
-    color: "#FFFFFF",
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 16,
-    borderWidth: 1,
-    borderColor: "#26282C",
-  },
-
-  primaryBtn: {
-    backgroundColor: "#00FF7F",
-    paddingVertical: 14,
-    borderRadius: 12,
+  rowLeft: {
+    flexDirection: "row",
     alignItems: "center",
-    marginTop: 12,
+    gap: 12,
+    flex: 1,
   },
-  primaryBtnText: { color: "#000", fontWeight: "900", fontSize: 16 },
+  iconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: "#F3F4F6",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  rowTitle: { fontSize: 15, fontWeight: "800", color: "#0B0F14" },
+  rowSubtitle: {
+    marginTop: 2,
+    fontSize: 12.5,
+    color: "#6B7280",
+    lineHeight: 18,
+  },
+
+  rowRight: { flexDirection: "row", alignItems: "center", gap: 8 },
+  rightText: { fontSize: 13, color: "#6B7280" },
+
+  divider: { height: 1, backgroundColor: "#E5E7EB" },
+
+  noteBox: {
+    marginTop: 14,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    padding: 12,
+    flexDirection: "row",
+    gap: 10,
+    alignItems: "flex-start",
+  },
+  noteText: { flex: 1, fontSize: 12.5, color: "#6B7280", lineHeight: 18 },
 });

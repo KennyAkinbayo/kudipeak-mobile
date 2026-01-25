@@ -1,5 +1,5 @@
 // screens/ProfileScreen.js
-import React, { useEffect, useMemo, useState, useCallback } from "react";
+import React, { useMemo, useState, useCallback } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import {
   View,
@@ -16,8 +16,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { meApi, clearToken } from "../services/auth";
 import * as ImagePicker from "expo-image-picker";
 import { uploadProfilePhoto } from "../services/profile";
+import { useTheme } from "../theme/themeContext";
 
 export default function ProfileScreen({ navigation }) {
+  const { colors } = useTheme();
+  const c = colors;
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -153,11 +157,7 @@ export default function ProfileScreen({ navigation }) {
     { key: "personal", label: "Personal Info", icon: "person-outline" },
     { key: "banks", label: "Linked Banks", icon: "business-outline" },
     { key: "limits", label: "Limits", icon: "scale-outline" },
-    {
-      key: "security",
-      label: "Security (PIN)",
-      icon: "shield-checkmark-outline",
-    },
+    { key: "security", label: "Security", icon: "shield-checkmark-outline" },
     {
       key: "notifications",
       label: "Notifications",
@@ -200,15 +200,24 @@ export default function ProfileScreen({ navigation }) {
     }
   };
 
+  const danger = c.danger;
+  const text = c.text;
+  const muted = c.mutedText;
+
   return (
-    <View style={styles.safeArea}>
+    <View style={[styles.safeArea, { backgroundColor: c.background }]}>
+      {/* Helps status bar look right on dark mode too */}
+      <StatusBar
+        barStyle={c.mode === "dark" ? "light-content" : "dark-content"}
+      />
+
       <View style={styles.container}>
         <View style={styles.topBar}>
           <TouchableOpacity
             onPress={closeScreen}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <Text style={styles.closeText}>✕</Text>
+            <Text style={[styles.closeText, { color: text }]}>✕</Text>
           </TouchableOpacity>
         </View>
 
@@ -224,89 +233,125 @@ export default function ProfileScreen({ navigation }) {
               onPress={pickAndUpload}
               disabled={uploading}
             >
-              <View style={styles.avatarCircle}>
+              <View
+                style={[
+                  styles.avatarCircle,
+                  { backgroundColor: c.card, borderColor: c.cardBorder },
+                ]}
+              >
                 {photoUrl ? (
                   <Image
                     source={{ uri: photoUrl }}
                     style={styles.avatarImage}
                   />
                 ) : (
-                  <Text style={styles.avatarInitials}>{initials}</Text>
+                  <Text style={[styles.avatarInitials, { color: c.accent }]}>
+                    {initials}
+                  </Text>
                 )}
               </View>
 
-              <View style={styles.avatarBadge}>
+              <View
+                style={[
+                  styles.avatarBadge,
+                  { backgroundColor: c.background, borderColor: c.cardBorder },
+                ]}
+              >
                 {uploading ? (
-                  <ActivityIndicator size="small" color="#111827" />
+                  <ActivityIndicator size="small" color={text} />
                 ) : (
-                  <Ionicons name="camera-outline" size={16} color="#111827" />
+                  <Ionicons name="camera-outline" size={16} color={text} />
                 )}
               </View>
             </TouchableOpacity>
 
             <View style={{ flexShrink: 1 }}>
-              <Text style={styles.name}>{name}</Text>
+              <Text style={[styles.name, { color: text }]}>{name}</Text>
 
-              {/* ✅ Email + Cashtag “pill/card” */}
               {(!!email || !!cashTag) && (
-                <View style={styles.identityCard}>
-                  {!!email && <Text style={styles.identityText}>{email}</Text>}
+                <View
+                  style={[
+                    styles.identityCard,
+                    { backgroundColor: c.card, borderColor: c.cardBorder },
+                  ]}
+                >
+                  {!!email && (
+                    <Text style={[styles.identityText, { color: text }]}>
+                      {email}
+                    </Text>
+                  )}
                   {!!cashTag && (
-                    <Text style={styles.cashTagText}>{cashTag}</Text>
+                    <Text style={[styles.cashTagText, { color: text }]}>
+                      {cashTag}
+                    </Text>
                   )}
                 </View>
               )}
 
-              {!!phone && <Text style={styles.meta}>{phone}</Text>}
+              {!!phone && (
+                <Text style={[styles.meta, { color: muted }]}>{phone}</Text>
+              )}
             </View>
           </View>
 
-          {/* ✅ Divider before section title */}
-          <View style={styles.sectionDivider} />
+          <View
+            style={[styles.sectionDivider, { backgroundColor: c.cardBorder }]}
+          />
 
-          <Text style={styles.sectionTitle}>Account &amp; settings</Text>
+          <Text style={[styles.sectionTitle, { color: text }]}>
+            Account &amp; settings
+          </Text>
 
           <View style={styles.rowsContainer}>
-            {rows.map((row) => (
-              <TouchableOpacity
-                key={row.key}
-                style={[styles.row, row.isLogout && styles.logoutRow]}
-                activeOpacity={0.85}
-                onPress={() => handleRowPress(row.key)}
-              >
-                <View style={styles.rowLeft}>
-                  <Ionicons
-                    name={row.icon}
-                    size={20}
-                    color={row.isLogout ? "#DC2626" : "#111827"}
-                    style={styles.rowIcon}
-                  />
-                  <Text
-                    style={[
-                      styles.rowLabel,
-                      row.isLogout && styles.logoutRowLabel,
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {row.label}
-                  </Text>
-                </View>
+            {rows.map((row) => {
+              const isLogout = !!row.isLogout;
+              const iconColor = isLogout ? danger : text;
+              const chevronColor = isLogout ? danger : muted;
+              const labelColor = isLogout ? danger : text;
 
-                <Ionicons
-                  name="chevron-forward"
-                  size={18}
-                  color={row.isLogout ? "#DC2626" : "#9CA3AF"}
-                />
-              </TouchableOpacity>
-            ))}
+              return (
+                <TouchableOpacity
+                  key={row.key}
+                  style={styles.row}
+                  activeOpacity={0.85}
+                  onPress={() => handleRowPress(row.key)}
+                >
+                  <View style={styles.rowLeft}>
+                    <Ionicons
+                      name={row.icon}
+                      size={20}
+                      color={iconColor}
+                      style={styles.rowIcon}
+                    />
+                    <Text
+                      style={[styles.rowLabel, { color: labelColor }]}
+                      numberOfLines={1}
+                    >
+                      {row.label}
+                    </Text>
+                  </View>
+
+                  <Ionicons
+                    name="chevron-forward"
+                    size={18}
+                    color={chevronColor}
+                  />
+                </TouchableOpacity>
+              );
+            })}
           </View>
 
           <TouchableOpacity
-            style={styles.pinBtn}
+            style={[
+              styles.pinBtn,
+              { borderColor: c.accent, backgroundColor: "transparent" },
+            ]}
             onPress={goManagePin}
             activeOpacity={0.9}
           >
-            <Text style={styles.pinBtnText}>Manage PIN</Text>
+            <Text style={[styles.pinBtnText, { color: c.accent }]}>
+              Manage PIN
+            </Text>
           </TouchableOpacity>
         </ScrollView>
       </View>
@@ -317,7 +362,6 @@ export default function ProfileScreen({ navigation }) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
     paddingTop: (StatusBar.currentHeight || 0) + 4,
   },
   container: { flex: 1, paddingHorizontal: 16, paddingBottom: 16 },
@@ -327,22 +371,25 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   closeText: { fontSize: 24, fontWeight: "700" },
+
   scroll: { flex: 1 },
   scrollContent: { paddingBottom: 24 },
 
   header: { flexDirection: "row", alignItems: "center", marginBottom: 16 },
+
   avatarWrapper: { marginRight: 16 },
   avatarCircle: {
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: "#E5F6EA",
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
+    borderWidth: 1,
   },
   avatarImage: { width: 64, height: 64 },
-  avatarInitials: { color: "#118C4F", fontSize: 24, fontWeight: "900" },
+  avatarInitials: { fontSize: 24, fontWeight: "900" },
+
   avatarBadge: {
     position: "absolute",
     bottom: -2,
@@ -350,45 +397,37 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 1,
     elevation: 3,
   },
 
-  name: { color: "#000000", fontSize: 25, fontWeight: "700", marginBottom: 8 },
-  meta: { color: "#6B7280", fontSize: 13 },
+  name: { fontSize: 25, fontWeight: "700", marginBottom: 8 },
+  meta: { fontSize: 13 },
 
-  // ✅ pill/card like Cash App
   identityCard: {
     alignSelf: "flex-start",
-    backgroundColor: "#f7f4f0ff", // brown-ish
     borderRadius: 14,
     paddingVertical: 8,
     paddingHorizontal: 12,
+    borderWidth: 1,
   },
-  identityText: { color: "#111827", fontSize: 12, fontWeight: "600" },
-  cashTagText: {
-    color: "#111827",
-    fontSize: 12,
-    fontWeight: "800",
-    marginTop: 2,
-  },
+  identityText: { fontSize: 12, fontWeight: "600" },
+  cashTagText: { fontSize: 12, fontWeight: "800", marginTop: 2 },
 
   sectionDivider: {
     height: 1,
-    backgroundColor: "#E5E7EB",
     marginBottom: 16,
   },
 
   sectionTitle: {
-    color: "#000000",
     fontSize: 25,
     fontWeight: "700",
     marginBottom: 8,
   },
-  rowsContainer: { backgroundColor: "#FFFFFF" },
 
+  rowsContainer: {},
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -398,19 +437,15 @@ const styles = StyleSheet.create({
   },
   rowLeft: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
   rowIcon: { marginRight: 12 },
-  rowLabel: { fontSize: 15, color: "#111827", fontWeight: "500" },
-
-  logoutRow: { marginTop: 12 },
-  logoutRowLabel: { color: "#DC2626", fontWeight: "600" },
+  rowLabel: { fontSize: 15, fontWeight: "500" },
 
   pinBtn: {
     marginTop: 24,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#10B981",
     paddingVertical: 14,
     alignItems: "center",
     justifyContent: "center",
   },
-  pinBtnText: { color: "#059669", fontWeight: "700", fontSize: 15 },
+  pinBtnText: { fontWeight: "800", fontSize: 15 },
 });
