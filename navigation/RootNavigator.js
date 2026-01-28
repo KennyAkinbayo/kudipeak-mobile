@@ -4,16 +4,19 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import AuthStack from "./AuthStack";
 import MainTabs from "./MainTabs";
 
+import { Text, TouchableOpacity, View } from "react-native";
 import OnboardingScreen from "../screens/OnboardingScreen";
 import SplashScreen from "../screens/SplashScreen";
 
 // your screens (keep your existing imports — just ensure paths are correct)
 import AboutScreen from "../screens/AboutScreen";
+import AccountStatementsScreen from "../screens/AccountStatementsScreen";
 import AddBankScreen from "../screens/AddBankScreen";
 import AddCashScreen from "../screens/AddCashScreen";
 import AppearanceScreen from "../screens/AppearanceScreen";
 import ChangePasswordScreen from "../screens/ChangePasswordScreen";
 import ContactSupportScreen from "../screens/ContactSupportScreen";
+import DocumentsScreen from "../screens/DocumentsScreen";
 import FaqScreen from "../screens/FaqScreen";
 import HelpSupportScreen from "../screens/HelpSupportScreen";
 import HelpTopicScreen from "../screens/HelpTopicScreen";
@@ -26,6 +29,7 @@ import ProfileDetailsScreen from "../screens/ProfileDetailsScreen";
 import ReportProblemScreen from "../screens/ReportProblemScreen";
 import SecurityScreen from "../screens/SecurityScreen";
 import SendMoneyScreen from "../screens/SendMoneyScreen";
+import StatementViewerScreen from "../screens/StatementViewerScreen";
 import TermsOfServiceScreen from "../screens/TermsOfServiceScreen";
 import TransactionDetailScreen from "../screens/TransactionDetailScreen";
 import WithdrawScreen from "../screens/WithdrawScreen";
@@ -135,7 +139,7 @@ export default function RootNavigator() {
       <Stack.Screen
         name="About"
         component={AboutScreen}
-        options={{ headerShown: true, title: "About TapPay" }}
+        options={{ headerShown: true, title: "About KudiPeak" }}
       />
       <Stack.Screen
         name="YourDevices"
@@ -161,6 +165,51 @@ export default function RootNavigator() {
         name="ChangePassword"
         component={ChangePasswordScreen}
         options={{ headerShown: true, title: "Change Password" }}
+      />
+      <Stack.Screen
+        name="Documents"
+        component={DocumentsScreen}
+        options={{ headerShown: false }}
+      />
+
+      <Stack.Screen
+        name="AccountStatements"
+        component={AccountStatementsScreen}
+        options={{ headerShown: false }}
+      />
+
+      <Stack.Screen
+        name="StatementViewer"
+        component={StatementViewerScreen}
+        options={{ headerShown: false }}
+      />
+
+      <Stack.Screen
+        name="DocPlaceholder"
+        component={({ route, navigation }) => (
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: "#fff",
+              paddingTop: 60,
+              paddingHorizontal: 16,
+            }}
+          >
+            <TouchableOpacity
+              onPress={() => navigation.goBack()}
+              style={{ marginBottom: 12 }}
+            >
+              <Text style={{ fontWeight: "900" }}>← Back</Text>
+            </TouchableOpacity>
+            <Text style={{ fontSize: 28, fontWeight: "900" }}>
+              {route?.params?.title || "Documents"}
+            </Text>
+            <Text style={{ marginTop: 10, color: "#6B7280" }}>
+              Coming soon.
+            </Text>
+          </View>
+        )}
+        options={{ headerShown: false }}
       />
     </Stack.Navigator>
   );

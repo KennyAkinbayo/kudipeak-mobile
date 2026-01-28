@@ -1,23 +1,24 @@
 // screens/ProfileDetailsScreen.js
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  View,
-  Text,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import {
-  getMeUser,
-  updateNameSplit,
   checkHandleAvailability,
-  updateHandle,
+  getMeUser,
   updateEmail,
+  updateHandle,
+  updateNameSplit,
 } from "../services/user";
 
 export default function ProfileDetailsScreen() {
@@ -29,6 +30,11 @@ export default function ProfileDetailsScreen() {
   const [firstName, setFirst] = useState("");
   const [middleName, setMiddle] = useState("");
   const [lastName, setLast] = useState("");
+
+  // history + limits
+  const [handleHistory, setHandleHistory] = useState([]);
+  const [changesUsed, setChangesUsed] = useState(null);
+  const [changesLimit, setChangesLimit] = useState(null);
 
   // ui state
   const [loading, setLoading] = useState(true);
@@ -51,6 +57,64 @@ export default function ProfileDetailsScreen() {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x);
   };
 
+  // ✅ Extract history safely (supports strings OR objects)
+  const extractHandleHistory = (me) => {
+    const candidates = [
+      me?.handleHistory,
+      me?.cashTagHistory,
+      me?.cashtagHistory,
+      me?.previousHandles,
+      me?.previousCashTags,
+      me?.previousCashtags,
+      me?.handlesHistory,
+    ];
+
+    const arr = candidates.find((x) => Array.isArray(x));
+    if (!Array.isArray(arr)) return [];
+
+    return arr
+      .map((item) => {
+        if (typeof item === "string") return item;
+        if (typeof item === "object" && item !== null) {
+          return (
+            item.handle ||
+            item.cashTag ||
+            item.cashtag ||
+            item.value ||
+            item.tag ||
+            null
+          );
+        }
+        return null;
+      })
+      .filter(Boolean);
+  };
+
+  const getCurrentHandleFromMe = (me) => {
+    return normalizeHandle(me?.handle ?? me?.cashTag ?? me?.cashtag ?? "");
+  };
+
+  const buildHistoryDisplay = ({ history = [], current = "" }) => {
+    const cur = normalizeHandle(current);
+
+    // normalize, clean, de-dupe
+    const cleaned = (history || [])
+      .map((x) => normalizeHandle(x))
+      .filter(Boolean);
+
+    const unique = [];
+    for (const t of cleaned) {
+      if (!unique.includes(t)) unique.push(t);
+    }
+
+    // ensure current is included
+    if (cur && !unique.includes(cur)) unique.unshift(cur);
+
+    // ✅ sort: current first, then others
+    if (cur) return [cur, ...unique.filter((t) => t !== cur)];
+    return unique;
+  };
+
   const load = useCallback(async () => {
     try {
       setLoading(true);
@@ -67,6 +131,28 @@ export default function ProfileDetailsScreen() {
       setMiddle(me?.middleName || "");
       setLast(me?.lastName || "");
       setHandleStatus(null);
+
+      // ✅ history (strings or objects)
+      const hist = extractHandleHistory(me);
+      setHandleHistory(hist);
+
+      // ✅ optional "changes used" (won't break if not present)
+      const used =
+        me?.handleChangesUsed ??
+        me?.cashTagChangesUsed ??
+        me?.cashtagChangesUsed ??
+        me?.handleChangeCount ??
+        null;
+
+      const limit =
+        me?.handleChangeLimit ??
+        me?.cashTagChangeLimit ??
+        me?.cashtagChangeLimit ??
+        me?.handleMaxChanges ??
+        null;
+
+      setChangesUsed(Number.isFinite(used) ? used : used);
+      setChangesLimit(Number.isFinite(limit) ? limit : limit);
     } catch (e) {
       Alert.alert("Error", "Unable to load your profile.");
     } finally {
@@ -78,6 +164,18 @@ export default function ProfileDetailsScreen() {
     load();
   }, [load]);
 
+  const currentHandle = useMemo(() => {
+    if (!initial) return "";
+    return getCurrentHandleFromMe(initial);
+  }, [initial]);
+
+  const historyDisplay = useMemo(() => {
+    return buildHistoryDisplay({
+      history: handleHistory,
+      current: currentHandle,
+    });
+  }, [handleHistory, currentHandle]);
+
   // Live handle availability check
   useEffect(() => {
     let mounted = true;
@@ -86,10 +184,10 @@ export default function ProfileDetailsScreen() {
 
       const current = normalizeHandle(handle);
       const initialCurrent = normalizeHandle(
-        initial.handle ?? initial.cashTag ?? initial.cashtag ?? ""
+        initial.handle ?? initial.cashTag ?? initial.cashtag ?? "",
       );
 
-      // ✅ If handle is empty, don't validate (MVP)
+      // If handle is empty, don't validate (MVP)
       if (!current) {
         setHandleStatus(null);
         return;
@@ -128,7 +226,7 @@ export default function ProfileDetailsScreen() {
 
     const h = normalizeHandle(handle);
     const h0 = normalizeHandle(
-      initial.handle ?? initial.cashTag ?? initial.cashtag ?? ""
+      initial.handle ?? initial.cashTag ?? initial.cashtag ?? "",
     );
 
     return (
@@ -141,7 +239,7 @@ export default function ProfileDetailsScreen() {
   }, [initial, email, handle, firstName, middleName, lastName]);
 
   const validate = () => {
-    // ✅ Email required + valid
+    // Email required + valid
     if (!normalizeEmail(email)) {
       Alert.alert("Missing email", "Please enter your email.");
       return false;
@@ -161,20 +259,18 @@ export default function ProfileDetailsScreen() {
       return false;
     }
 
-    // ✅ Only validate CashTag if user is CHANGING it (or entering one)
     if (!initial) return true;
 
     const nextHandle = normalizeHandle(handle);
     const curHandle = normalizeHandle(
-      initial.handle ?? initial.cashTag ?? initial.cashtag ?? ""
+      initial.handle ?? initial.cashTag ?? initial.cashtag ?? "",
     );
 
     const handleIsChanging = nextHandle !== curHandle;
 
-    // If it's not changing, don’t block save
     if (!handleIsChanging) return true;
 
-    // If user is changing it, require a valid format (and not empty)
+    // If user is changing it, require valid format (and not empty)
     if (!nextHandle) {
       Alert.alert("Invalid CashTag", "CashTag cannot be empty.");
       return false;
@@ -183,7 +279,7 @@ export default function ProfileDetailsScreen() {
     if (!/^[a-z0-9._-]{3,20}$/.test(nextHandle)) {
       Alert.alert(
         "Invalid CashTag",
-        "Use 3–20 characters: letters, numbers, dot, underscore, or hyphen."
+        "Use 3–20 characters: letters, numbers, dot, underscore, or hyphen.",
       );
       return false;
     }
@@ -222,7 +318,6 @@ export default function ProfileDetailsScreen() {
           middleName,
           lastName,
         });
-
         updates.push("Email");
       }
 
@@ -243,7 +338,7 @@ export default function ProfileDetailsScreen() {
       // 2) Handle (only if changed)
       const nextHandle = normalizeHandle(handle);
       const curHandle = normalizeHandle(
-        initial.handle ?? initial.cashTag ?? initial.cashtag ?? ""
+        initial.handle ?? initial.cashTag ?? initial.cashtag ?? "",
       );
       if (nextHandle !== curHandle) {
         await updateHandle(nextHandle);
@@ -261,7 +356,6 @@ export default function ProfileDetailsScreen() {
       const rawMsg = e?.response?.data?.error || e?.message || "";
       const msgLower = String(rawMsg).toLowerCase();
 
-      // ✅ Email taken detection
       if (
         status === 409 ||
         (msgLower.includes("email") &&
@@ -280,15 +374,69 @@ export default function ProfileDetailsScreen() {
     }
   };
 
+  const renderHistory = () => {
+    if (!historyDisplay?.length) return null;
+
+    return (
+      <View style={styles.historyCard}>
+        <Text style={styles.historyTitle}>Previously used CashTags</Text>
+        <Text style={styles.historySub}>
+          Tap one to reuse it (only you can).
+        </Text>
+
+        <View style={styles.chipsRow}>
+          {historyDisplay.map((tag) => {
+            const isCurrent =
+              normalizeHandle(tag) === normalizeHandle(currentHandle);
+
+            return (
+              <TouchableOpacity
+                key={tag}
+                activeOpacity={isCurrent ? 1 : 0.85}
+                disabled={isCurrent} // ✅ current not clickable
+                onPress={() => {
+                  if (isCurrent) return;
+                  setHandle(tag);
+                }}
+                style={[
+                  styles.chip,
+                  isCurrent ? styles.chipCurrent : styles.chipOld,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    isCurrent ? styles.chipTextCurrent : styles.chipTextOld,
+                  ]}
+                >
+                  @{tag}
+                </Text>
+
+                {isCurrent ? (
+                  <View style={styles.currentPill}>
+                    <Text style={styles.currentPillText}>Current</Text>
+                  </View>
+                ) : null}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {changesUsed != null && changesLimit != null ? (
+          <Text style={styles.changesText}>
+            Changes used: {String(changesUsed)}/{String(changesLimit)}
+          </Text>
+        ) : null}
+      </View>
+    );
+  };
+
   return (
     <KeyboardAvoidingView
       style={styles.page}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView contentContainerStyle={styles.container}>
-        {/* Optional: remove duplicate title if header already says Personal Info */}
-        <Text style={styles.title}>Personal Info</Text>
-
         {loading ? (
           <View style={{ paddingVertical: 24 }}>
             <ActivityIndicator color="#00C853" />
@@ -351,6 +499,8 @@ export default function ProfileDetailsScreen() {
               </Text>
             )}
 
+            {renderHistory()}
+
             <Text style={styles.label}>First name</Text>
             <TextInput
               style={styles.input}
@@ -384,6 +534,7 @@ export default function ProfileDetailsScreen() {
               editable={!saving}
             />
 
+            {/* ✅ Keep these visible + disabled */}
             <Text style={styles.label}>Phone (coming soon)</Text>
             <TextInput
               style={[styles.input, styles.inputDisabled]}
@@ -423,12 +574,6 @@ export default function ProfileDetailsScreen() {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: "#FFFFFF" },
   container: { padding: 16 },
-  title: {
-    color: "#111827",
-    fontSize: 20,
-    fontWeight: "900",
-    marginBottom: 12,
-  },
 
   label: { color: "#6B7280", fontSize: 12, marginBottom: 6, marginTop: 8 },
   meta: { color: "#6B7280", fontSize: 12, marginTop: 4 },
@@ -454,6 +599,64 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   handleInput: { flex: 1 },
+
+  // ✅ History card styles
+  historyCard: {
+    marginTop: 10,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    backgroundColor: "#FFFFFF",
+  },
+  historyTitle: { fontSize: 14, fontWeight: "900", color: "#111827" },
+  historySub: { marginTop: 4, fontSize: 12.5, color: "#6B7280" },
+
+  chipsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+    marginTop: 12,
+  },
+
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+
+  chipCurrent: {
+    backgroundColor: "#ECFDF5",
+    borderColor: "#A7F3D0",
+  },
+
+  chipOld: {
+    backgroundColor: "#FFFBEB",
+    borderColor: "#FCD34D",
+  },
+
+  chipText: { fontWeight: "900", fontSize: 13.5 },
+  chipTextCurrent: { color: "#047857" },
+  chipTextOld: { color: "#92400E" },
+
+  currentPill: {
+    backgroundColor: "#10B981",
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+  },
+  currentPillText: { color: "#FFFFFF", fontWeight: "900", fontSize: 11.5 },
+
+  changesText: {
+    marginTop: 12,
+    fontSize: 13,
+    color: "#6B7280",
+    fontWeight: "800",
+  },
 
   saveBtn: {
     backgroundColor: "#00C853",

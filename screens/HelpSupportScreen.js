@@ -1,16 +1,16 @@
 // tappay/screens/HelpSupportScreen.jsx  (rename folder path as needed)
-import React, { useMemo } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
+import { useMemo } from "react";
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
   Alert,
   Linking,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
-import { useNavigation } from "@react-navigation/native";
-import { Ionicons } from "@expo/vector-icons";
 
 export default function HelpSupportScreen() {
   const navigation = useNavigation();
@@ -26,7 +26,7 @@ export default function HelpSupportScreen() {
       environment: "Test mode",
       country: "Nigeria",
     }),
-    []
+    [],
   );
 
   const go = (routeName, params) => {
@@ -40,7 +40,7 @@ export default function HelpSupportScreen() {
 
   const openMail = async () => {
     const url = `mailto:${supportEmail}?subject=${encodeURIComponent(
-      `${appName} Support`
+      `${appName} Support`,
     )}`;
     try {
       const can = await Linking.canOpenURL(url);
@@ -119,7 +119,7 @@ export default function HelpSupportScreen() {
     >
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Help & Support</Text>
+        {/*  <Text style={styles.headerTitle}>Help & Support</Text>*/}
         <Text style={styles.headerSubtitle}>
           Get help with transfers, banks, limits, and account settings.
         </Text>

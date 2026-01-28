@@ -1,20 +1,20 @@
 // screens/ProfileScreen.js
-import React, { useMemo, useState, useCallback } from "react";
-import { useFocusEffect } from "@react-navigation/native";
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-  Alert,
-  StatusBar,
-  Image,
-  ActivityIndicator,
-} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { meApi, clearToken } from "../services/auth";
+import { useFocusEffect } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
+import { useCallback, useMemo, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { clearToken, meApi } from "../services/auth";
 import { uploadProfilePhoto } from "../services/profile";
 import { useTheme } from "../theme/themeContext";
 
@@ -71,7 +71,7 @@ export default function ProfileScreen({ navigation }) {
   useFocusEffect(
     useCallback(() => {
       loadMe(); // ✅ refresh profile every time screen becomes active
-    }, [])
+    }, []),
   );
 
   const initials = useMemo(() => {
@@ -101,11 +101,11 @@ export default function ProfileScreen({ navigation }) {
   const confirmLogout = () => {
     Alert.alert(
       "Log out",
-      "Are you sure you want to log out of TapPay on this device?",
+      "Are you sure you want to log out of KudiPeak on this device?",
       [
         { text: "Cancel", style: "cancel" },
         { text: "Log out", style: "destructive", onPress: actuallyLogout },
-      ]
+      ],
     );
   };
 
@@ -142,6 +142,9 @@ export default function ProfileScreen({ navigation }) {
       case "help":
         navigation.navigate("HelpSupport");
         return;
+      case "documents":
+        navigation.navigate("Documents");
+        return;
       case "about":
         navigation.navigate("About");
         return;
@@ -165,6 +168,10 @@ export default function ProfileScreen({ navigation }) {
     },
     { key: "appearance", label: "Appearance", icon: "color-palette-outline" },
     { key: "help", label: "Help & Support", icon: "help-circle-outline" },
+
+    // ✅ Documents row icon fixed + key matches switch
+    { key: "documents", label: "Documents", icon: "document-text-outline" },
+
     { key: "about", label: "About", icon: "information-circle-outline" },
     { key: "logout", label: "Logout", icon: "log-out-outline", isLogout: true },
   ];

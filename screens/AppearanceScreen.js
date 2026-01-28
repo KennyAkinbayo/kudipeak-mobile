@@ -1,13 +1,13 @@
 // tappay/screens/AppearanceScreen.js
-import React, { useMemo } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useMemo } from "react";
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { useTheme } from "../theme/themeContext";
 
 export default function AppearanceScreen() {
@@ -21,7 +21,7 @@ export default function AppearanceScreen() {
       { key: "dark", label: "Dark" },
       { key: "system", label: "System" },
     ],
-    []
+    [],
   );
 
   // local helper (so we don't depend on ACCENT_COLORS export)
@@ -31,7 +31,7 @@ export default function AppearanceScreen() {
       { key: "blue", label: "Blue", value: "#3B82F6" },
       { key: "purple", label: "Purple", value: "#A855F7" },
     ],
-    []
+    [],
   );
 
   return (
@@ -42,7 +42,7 @@ export default function AppearanceScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Text style={[styles.subtitle, { color: colors.mutedText }]}>
-          Choose how TapPay looks on your device.
+          Choose how KudiPeak looks on your device.
         </Text>
 
         {/* THEME */}

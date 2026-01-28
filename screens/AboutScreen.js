@@ -1,28 +1,27 @@
-// tappay/screens/AboutScreen.js
-import React from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  Image,
-  ScrollView,
-  TouchableOpacity,
-  Linking,
-  Alert,
-} from "react-native";
+// KudiPeak About Page: AboutScreen.js
 import { useNavigation } from "@react-navigation/native";
+import {
+  Alert,
+  Image,
+  Linking,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 import { Ionicons } from "@expo/vector-icons";
 
 export default function AboutScreen() {
-  const appName = "TapPay";
+  const appName = "KudiPeak";
   const tagline = "Money made simple.";
   const versionText = "0.1.0";
   const buildText = "beta";
   const environmentText = "Test mode";
 
-  const supportEmail = "support@tappay.com"; // change later
-  const website = "https://tappay.com"; // change later
+  const supportEmail = "support@kudipeak.app"; // change later
+  const website = "https://kudipeak.app"; // change later
   const navigation = useNavigation();
 
   const address = [
@@ -32,12 +31,12 @@ export default function AboutScreen() {
   ];
 
   const legalText =
-    "TapPay helps you send money wallet-to-wallet, transfer to bank accounts, and fund your TapPay wallet from your bank (where supported). " +
-    "TapPay may require identity verification to increase limits and unlock certain features. " +
-    "Never share your PIN, OTP, or verification codes with anyone. TapPay support will never request them. " +
+    "KudiPeak helps you send money wallet-to-wallet, transfer to bank accounts, and fund your KudiPeak wallet from your bank (where supported). " +
+    "KudiPeak may require identity verification to increase limits and unlock certain features. " +
+    "Never share your PIN, OTP, or verification codes with anyone. KudiPeak support will never request them. " +
     "Transactions may be delayed or fail due to network/provider issues. " +
-    "TapPay is not responsible for losses caused by incorrect recipient details, user negligence, or sharing credentials. " +
-    "By using TapPay, you agree to our Terms of Service and Privacy Policy (coming soon).";
+    "KudiPeak is not responsible for losses caused by incorrect recipient details, user negligence, or sharing credentials. " +
+    "By using KudiPeak, you agree to our Terms of Service and Privacy Policy (coming soon).";
 
   const openLink = async (url) => {
     try {
@@ -47,7 +46,7 @@ export default function AboutScreen() {
     } catch {
       Alert.alert(
         "Unavailable",
-        "This action is not available on your device right now."
+        "This action is not available on your device right now.",
       );
     }
   };
@@ -78,8 +77,8 @@ export default function AboutScreen() {
       <SectionTitle icon="information-circle" title="About" />
       <Card>
         <Text style={styles.bodyText}>
-          TapPay is a simple wallet designed for fast money movement. Transfer
-          from wallet to wallet, send to bank accounts, and fund your TapPay
+          KudiPeak is a simple wallet designed for fast money movement. Transfer
+          from wallet to wallet, send to bank accounts, and fund your KudiPeak
           wallet from your bank (where supported).
         </Text>
       </Card>
@@ -105,7 +104,7 @@ export default function AboutScreen() {
       </Card>
 
       {/* Features */}
-      <SectionTitle icon="sparkles" title="What TapPay can do" />
+      <SectionTitle icon="sparkles" title="What KudiPeak can do" />
       <Card>
         <BulletRow icon="repeat" text="Wallet-to-wallet transfer" />
         <BulletRow icon="cash" text="Transfer to bank accounts" />
@@ -131,7 +130,7 @@ export default function AboutScreen() {
         <Row
           icon="globe"
           label="Website"
-          value="tappay.com"
+          value="kudipeak.app"
           onPress={() => openLink(website)}
           showChevron
         />
@@ -139,10 +138,8 @@ export default function AboutScreen() {
         <Row
           icon="chatbubbles"
           label="Help"
-          value="Coming soon"
-          onPress={() =>
-            Alert.alert("Coming soon", "In-app support is coming soon.")
-          }
+          value="Help & Support"
+          onPress={() => navigation.navigate("HelpSupport")}
           showChevron
         />
       </Card>
@@ -181,8 +178,8 @@ export default function AboutScreen() {
         <View style={styles.tipRow}>
           <Ionicons name="warning" size={16} color="#111111" />
           <Text style={styles.tipText}>
-            Tip: Never share your PIN or verification codes. TapPay support will
-            never ask for them.
+            Tip: Never share your PIN or verification codes. KudiPeak support
+            will never ask for them.
           </Text>
         </View>
       </Card>
@@ -190,7 +187,7 @@ export default function AboutScreen() {
       {/* Footer */}
       <View style={styles.footer}>
         <Text style={styles.footerText}>
-          © {new Date().getFullYear()} TapPay
+          © {new Date().getFullYear()} KudiPeak
         </Text>
         <Text style={styles.footerSub}>
           Built for speed, safety, and simplicity.

@@ -1,14 +1,14 @@
 // tappay/screens/LinkedBanksScreen.js
-import React, { useCallback, useLayoutEffect, useState } from "react";
-import { useNavigation, useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useCallback, useState } from "react";
 import {
-  View,
-  Text,
-  StyleSheet,
   ActivityIndicator,
-  TouchableOpacity,
   Alert,
   ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 
 import {
@@ -29,6 +29,7 @@ export default function LinkedBanksScreen() {
   }, [navigation]);
 
   // ✅ Put "+ Add" in the NAV HEADER so it never disappears
+  /*
   useLayoutEffect(() => {
     navigation.setOptions({
       headerRight: () => (
@@ -41,7 +42,7 @@ export default function LinkedBanksScreen() {
         </TouchableOpacity>
       ),
     });
-  }, [navigation, goAddBank]);
+  }, [navigation, goAddBank]); */
 
   const loadBanks = useCallback(async () => {
     try {
@@ -59,7 +60,7 @@ export default function LinkedBanksScreen() {
       } else {
         console.log(
           "Linked banks error:",
-          e?.response?.data || e?.message || e
+          e?.response?.data || e?.message || e,
         );
         Alert.alert("Error", "Unable to load linked banks.");
       }
@@ -71,7 +72,7 @@ export default function LinkedBanksScreen() {
   useFocusEffect(
     useCallback(() => {
       loadBanks();
-    }, [loadBanks])
+    }, [loadBanks]),
   );
 
   const onRemove = (bank) => {
@@ -88,7 +89,7 @@ export default function LinkedBanksScreen() {
           } catch (e) {
             console.log(
               "Remove bank error:",
-              e?.response?.data || e?.message || e
+              e?.response?.data || e?.message || e,
             );
             Alert.alert("Error", "Could not remove bank.");
           } finally {
@@ -111,7 +112,7 @@ export default function LinkedBanksScreen() {
         prev.map((b) => ({
           ...b,
           isDefault: b.id === bank.id,
-        }))
+        })),
       );
     } catch (e) {
       const status = e?.response?.status;
@@ -122,11 +123,11 @@ export default function LinkedBanksScreen() {
           prev.map((b) => ({
             ...b,
             isDefault: b.id === bank.id,
-          }))
+          })),
         );
         Alert.alert(
           "Default bank",
-          "Default bank is not yet enabled on the server. I set it locally for now."
+          "Default bank is not yet enabled on the server. I set it locally for now.",
         );
       } else {
         console.log("Set default error:", e?.response?.data || e?.message || e);
@@ -170,7 +171,10 @@ export default function LinkedBanksScreen() {
               activeOpacity={0.85}
             >
               {settingDefaultId === bank.id ? (
-                <ActivityIndicator color="#000" size="small" />
+                <ActivityIndicator
+                  color={bank.isDefault ? "#FFFFFF" : "#111827"}
+                  size="small"
+                />
               ) : (
                 <Text
                   style={[
@@ -193,7 +197,7 @@ export default function LinkedBanksScreen() {
               activeOpacity={0.85}
             >
               {removingId === bank.id ? (
-                <ActivityIndicator color="#DC2626" size="small" />
+                <ActivityIndicator color="#B91C1C" size="small" />
               ) : (
                 <Text style={styles.removeText}>Remove</Text>
               )}
@@ -228,7 +232,7 @@ export default function LinkedBanksScreen() {
         <View style={styles.center}>
           <Text style={styles.emptyTitle}>No banks linked yet</Text>
           <Text style={styles.hint}>
-            Add a bank to cash out from your TapPay wallet.
+            Add a bank to cash out from your KudiPeak wallet.
           </Text>
 
           <TouchableOpacity
@@ -245,29 +249,29 @@ export default function LinkedBanksScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: "#0B0B0C" },
+  page: { flex: 1, backgroundColor: "#FFFFFF" },
   content: { padding: 16, paddingBottom: 24 },
 
   // ✅ Header button (navigation headerRight)
   headerAddBtn: {
-    backgroundColor: "#00FF7F",
+    backgroundColor: "#16A34A",
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
     marginRight: 12,
   },
-  headerAddText: { color: "#000", fontWeight: "900" },
+  headerAddText: { color: "#FFFFFF", fontWeight: "900" },
 
   bankCard: {
-    backgroundColor: "#121315",
+    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: "#26282C",
-    borderRadius: 14,
+    borderColor: "#E5E7EB",
+    borderRadius: 16,
     padding: 14,
     marginBottom: 12,
   },
-  bankName: { color: "#E6E6E6", fontSize: 15, fontWeight: "800" },
-  bankMeta: { color: "#B8BFC6", marginTop: 6, fontSize: 13 },
+  bankName: { color: "#111827", fontSize: 15, fontWeight: "900" },
+  bankMeta: { color: "#6B7280", marginTop: 6, fontSize: 13 },
 
   actionsRow: { flexDirection: "row", alignItems: "center", marginTop: 12 },
 
@@ -275,27 +279,27 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     paddingHorizontal: 12,
     borderRadius: 999,
-    backgroundColor: "#1A1B1E",
+    backgroundColor: "#F9FAFB",
     borderWidth: 1,
-    borderColor: "#2B2D31",
+    borderColor: "#E5E7EB",
     marginRight: 10,
   },
   chipActive: {
-    backgroundColor: "#00FF7F",
-    borderColor: "#00FF7F",
+    backgroundColor: "#16A34A",
+    borderColor: "#16A34A",
   },
-  chipText: { color: "#E5E7EB", fontWeight: "800", fontSize: 12 },
-  chipTextActive: { color: "#000" },
+  chipText: { color: "#111827", fontWeight: "900", fontSize: 12 },
+  chipTextActive: { color: "#FFFFFF" },
 
   removeBtn: {
     paddingVertical: 9,
     paddingHorizontal: 12,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: "#3A1B1B",
-    backgroundColor: "#1A1111",
+    borderColor: "#FCA5A5",
+    backgroundColor: "#FEF2F2",
   },
-  removeText: { color: "#DC2626", fontWeight: "800", fontSize: 12 },
+  removeText: { color: "#B91C1C", fontWeight: "900", fontSize: 12 },
 
   center: {
     marginTop: 40,
@@ -303,20 +307,20 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   emptyTitle: {
-    color: "#FFF",
+    color: "#111827",
     fontWeight: "900",
     fontSize: 16,
     marginBottom: 6,
   },
-  hint: { color: "#9CA3AF", marginTop: 10, fontSize: 13, textAlign: "center" },
+  hint: { color: "#6B7280", marginTop: 10, fontSize: 13, textAlign: "center" },
 
   primaryBtn: {
-    backgroundColor: "#00FF7F",
+    backgroundColor: "#16A34A",
     paddingVertical: 12,
     paddingHorizontal: 16,
-    borderRadius: 12,
+    borderRadius: 14,
     marginTop: 16,
     alignSelf: "center",
   },
-  primaryBtnText: { color: "#000", fontWeight: "900" },
+  primaryBtnText: { color: "#FFFFFF", fontWeight: "900" },
 });
