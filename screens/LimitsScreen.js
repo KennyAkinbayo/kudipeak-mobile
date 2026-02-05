@@ -1,18 +1,18 @@
 // tappay/screens/LimitsScreen.js
-import React, { useEffect, useState, useCallback, useMemo } from "react";
+import { useNavigation } from "@react-navigation/native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  View,
-  Text,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
-import { useNavigation } from "@react-navigation/native";
 import { getLimits, updateLimits } from "../services/limits";
 
 const MAX_UNVERIFIED_PER_DAY = 100000; // ₦100,000
@@ -33,8 +33,14 @@ export default function LimitsScreen() {
   // store as strings to match TextInput
   const [sendLimit, setSendLimit] = useState(String(MAX_UNVERIFIED_PER_DAY));
   const [cashOutLimit, setCashOutLimit] = useState(
-    String(MAX_UNVERIFIED_PER_DAY)
+    String(MAX_UNVERIFIED_PER_DAY),
   );
+
+  // ✅ Track what was loaded from server (to know if user changed anything)
+  const initialRef = useRef({
+    send: String(MAX_UNVERIFIED_PER_DAY),
+    cashout: String(MAX_UNVERIFIED_PER_DAY),
+  });
 
   // MVP: treat as unverified for now (later wire to real KYC flag)
   const isVerified = false;
@@ -56,7 +62,7 @@ export default function LimitsScreen() {
       const num = Math.min(parseInt(v, 10), maxAllowed);
       return String(isNaN(num) ? "" : num);
     },
-    [maxAllowed]
+    [maxAllowed],
   );
 
   const load = useCallback(async () => {
@@ -83,13 +89,28 @@ export default function LimitsScreen() {
           ? MAX_UNVERIFIED_PER_DAY
           : Number(serverCash);
 
-      setSendLimit(String(Math.min(s || MAX_UNVERIFIED_PER_DAY, maxAllowed)));
-      setCashOutLimit(
-        String(Math.min(c || MAX_UNVERIFIED_PER_DAY, maxAllowed))
+      const nextSend = String(
+        Math.min(s || MAX_UNVERIFIED_PER_DAY, maxAllowed),
       );
+      const nextCash = String(
+        Math.min(c || MAX_UNVERIFIED_PER_DAY, maxAllowed),
+      );
+
+      // ✅ set fields
+      setSendLimit(nextSend);
+      setCashOutLimit(nextCash);
+
+      // ✅ remember initial values (so Save only highlights when changed)
+      initialRef.current = { send: nextSend, cashout: nextCash };
     } catch (e) {
       // keep MVP resilient
       // If the endpoint fails, keep defaults
+      const fallbackSend = String(Math.min(MAX_UNVERIFIED_PER_DAY, maxAllowed));
+      const fallbackCash = String(Math.min(MAX_UNVERIFIED_PER_DAY, maxAllowed));
+
+      setSendLimit(fallbackSend);
+      setCashOutLimit(fallbackCash);
+      initialRef.current = { send: fallbackSend, cashout: fallbackCash };
     } finally {
       setLoading(false);
     }
@@ -102,13 +123,23 @@ export default function LimitsScreen() {
   const sendNum = useMemo(() => Number(sendLimit || 0), [sendLimit]);
   const cashNum = useMemo(() => Number(cashOutLimit || 0), [cashOutLimit]);
 
-  const canSave =
+  // ✅ Detect changes (dirty)
+  const dirty = useMemo(() => {
+    const s0 = Number(initialRef.current.send || 0);
+    const c0 = Number(initialRef.current.cashout || 0);
+    return Number(sendLimit || 0) !== s0 || Number(cashOutLimit || 0) !== c0;
+  }, [sendLimit, cashOutLimit]);
+
+  const valid =
     !loading &&
     !saving &&
     sendNum > 0 &&
     cashNum > 0 &&
     sendNum <= maxAllowed &&
     cashNum <= maxAllowed;
+
+  // ✅ Only allow saving when valid AND something changed
+  const canSave = valid && dirty;
 
   const onSave = useCallback(async () => {
     const s = Number(sendLimit || 0);
@@ -117,14 +148,14 @@ export default function LimitsScreen() {
     if (!s || !c) {
       Alert.alert(
         "Missing limits",
-        "Send limit and cash-out limit cannot be 0."
+        "Send limit and cash-out limit cannot be 0.",
       );
       return;
     }
     if (s > maxAllowed || c > maxAllowed) {
       Alert.alert(
         "Limit too high",
-        `For unverified accounts, the maximum is ₦${fmt(maxAllowed)}.`
+        `For unverified accounts, the maximum is ₦${fmt(maxAllowed)}.`,
       );
       return;
     }
@@ -132,6 +163,10 @@ export default function LimitsScreen() {
     try {
       setSaving(true);
       await updateLimits({ send: s, cashout: c });
+
+      // ✅ after successful save, update "initial" so button disables again
+      initialRef.current = { send: String(s), cashout: String(c) };
+
       Alert.alert("Saved", "Limits updated successfully.");
     } catch (e) {
       Alert.alert("Error", "Could not save limits. Please try again.");
@@ -222,7 +257,12 @@ export default function LimitsScreen() {
         </View>
 
         <TouchableOpacity
-          style={[styles.saveBtn, !canSave && styles.saveBtnDisabled]}
+          style={[
+            styles.saveBtn,
+            !canSave && styles.saveBtnDisabled,
+            // ✅ optional: when not dirty, make it feel "inactive" even more
+            !dirty && styles.saveBtnNotDirty,
+          ]}
           onPress={onSave}
           activeOpacity={0.8}
           disabled={!canSave}
@@ -312,9 +352,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 8,
   },
+
+  // Disabled style used when invalid/saving/not dirty
   saveBtnDisabled: {
     opacity: 0.45,
   },
+
+  // ✅ Optional: if you want it to look even less “active” when nothing changed
+  saveBtnNotDirty: {
+    // keep same opacity rule; this adds a subtle “inactive” look
+    // (remove this block if you don’t want it)
+  },
+
   saveText: {
     fontSize: 18,
     fontWeight: "800",

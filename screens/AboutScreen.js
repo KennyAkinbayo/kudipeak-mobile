@@ -1,19 +1,24 @@
 // KudiPeak About Page: AboutScreen.js
+import { Ionicons } from "@expo/vector-icons";
+import { useHeaderHeight } from "@react-navigation/elements";
 import { useNavigation } from "@react-navigation/native";
 import {
   Alert,
   Image,
   Linking,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-
-import { Ionicons } from "@expo/vector-icons";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function AboutScreen() {
+  const navigation = useNavigation();
+  const headerHeight = useHeaderHeight(); // ✅ prevents content sliding behind header
+
   const appName = "KudiPeak";
   const tagline = "Money made simple.";
   const versionText = "0.1.0";
@@ -22,7 +27,6 @@ export default function AboutScreen() {
 
   const supportEmail = "support@kudipeak.app"; // change later
   const website = "https://kudipeak.app"; // change later
-  const navigation = useNavigation();
 
   const address = [
     "House 2, Road 1, Property Development Corporation",
@@ -52,148 +56,162 @@ export default function AboutScreen() {
   };
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      {/* Top identity */}
-      <View style={styles.top}>
-        <View style={styles.logoWrap}>
-          <Image
-            source={require("../assets/logo/logo.png")}
-            style={styles.logo}
-            resizeMode="contain"
-          />
+    // ✅ Keep only bottom safe-area; header already handles the top
+    <SafeAreaView style={styles.page} edges={["bottom"]}>
+      <ScrollView
+        style={styles.page}
+        contentContainerStyle={[
+          styles.content,
+          // ✅ KEY: stop the logo/title from going behind the header while scrolling
+          { paddingTop: headerHeight - 200 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Top identity */}
+        <View style={styles.top}>
+          <View style={styles.logoWrap}>
+            <Image
+              source={require("../assets/logo/logo.png")}
+              style={styles.logo}
+              resizeMode="contain"
+            />
+          </View>
+
+          <Text style={styles.appName}>{appName}</Text>
+          <Text style={styles.tagline}>{tagline}</Text>
+
+          <View style={styles.badgesRow}>
+            <Badge icon="shield-checkmark" label="Secure" />
+            <Badge icon="swap-horizontal" label="Transfers" />
+            <Badge icon="card" label="Banking" />
+          </View>
         </View>
 
-        <Text style={styles.appName}>{appName}</Text>
-        <Text style={styles.tagline}>{tagline}</Text>
-
-        <View style={styles.badgesRow}>
-          <Badge icon="shield-checkmark" label="Secure" />
-          <Badge icon="swap-horizontal" label="Transfers" />
-          <Badge icon="card" label="Banking" />
-        </View>
-      </View>
-
-      {/* About */}
-      <SectionTitle icon="information-circle" title="About" />
-      <Card>
-        <Text style={styles.bodyText}>
-          KudiPeak is a simple wallet designed for fast money movement. Transfer
-          from wallet to wallet, send to bank accounts, and fund your KudiPeak
-          wallet from your bank (where supported).
-        </Text>
-      </Card>
-
-      {/* App Details */}
-      <SectionTitle icon="apps" title="App Details" />
-      <Card>
-        <Row
-          icon="pricetag"
-          label="Version"
-          value={`${versionText} (${buildText})`}
-          onPress={null}
-        />
-        <Divider />
-        <Row
-          icon="flask"
-          label="Environment"
-          value={environmentText}
-          onPress={null}
-        />
-        <Divider />
-        <Row icon="location" label="Country" value="Nigeria" onPress={null} />
-      </Card>
-
-      {/* Features */}
-      <SectionTitle icon="sparkles" title="What KudiPeak can do" />
-      <Card>
-        <BulletRow icon="repeat" text="Wallet-to-wallet transfer" />
-        <BulletRow icon="cash" text="Transfer to bank accounts" />
-        <BulletRow
-          icon="arrow-down-circle"
-          text="Fund wallet from bank (where supported)"
-        />
-        <BulletRow icon="receipt" text="Transaction history and receipts" />
-        <BulletRow icon="key" text="PIN-protected transfers" />
-      </Card>
-
-      {/* Support */}
-      <SectionTitle icon="help-circle" title="Support" />
-      <Card>
-        <Row
-          icon="mail"
-          label="Email"
-          value={supportEmail}
-          onPress={() => openLink(`mailto:${supportEmail}`)}
-          showChevron
-        />
-        <Divider />
-        <Row
-          icon="globe"
-          label="Website"
-          value="kudipeak.app"
-          onPress={() => openLink(website)}
-          showChevron
-        />
-        <Divider />
-        <Row
-          icon="chatbubbles"
-          label="Help"
-          value="Help & Support"
-          onPress={() => navigation.navigate("HelpSupport")}
-          showChevron
-        />
-      </Card>
-
-      {/* Address */}
-      <SectionTitle icon="home" title="Office" />
-      <Card>
-        {address.map((line, idx) => (
-          <Text
-            key={idx}
-            style={[styles.bodyText, idx > 0 && { marginTop: 4 }]}
-          >
-            {line}
+        {/* About */}
+        <SectionTitle icon="information-circle" title="About" />
+        <Card>
+          <Text style={styles.bodyText}>
+            KudiPeak is a simple wallet designed for fast money movement.
+            Transfer from wallet to wallet, send to bank accounts, and fund your
+            KudiPeak wallet from your bank (where supported).
           </Text>
-        ))}
-      </Card>
+        </Card>
 
-      {/* Legal */}
-      <SectionTitle icon="document-text" title="Legal" />
-      <Card>
-        <Text style={styles.bodyText}>{legalText}</Text>
-
-        <View style={styles.legalLinks}>
-          <Pill
-            icon="reader"
-            label="Terms of Service"
-            onPress={() => navigation.navigate("TermsOfService")}
+        {/* App Details */}
+        <SectionTitle icon="apps" title="App Details" />
+        <Card>
+          <Row
+            icon="pricetag"
+            label="Version"
+            value={`${versionText} (${buildText})`}
+            onPress={null}
           />
-          <Pill
-            icon="lock-closed"
-            label="Privacy "
-            onPress={() => navigation.navigate("PrivacyPolicy")}
+          <Divider />
+          <Row
+            icon="flask"
+            label="Environment"
+            value={environmentText}
+            onPress={null}
           />
-        </View>
+          <Divider />
+          <Row icon="location" label="Country" value="Nigeria" onPress={null} />
+        </Card>
 
-        <View style={styles.tipRow}>
-          <Ionicons name="warning" size={16} color="#111111" />
-          <Text style={styles.tipText}>
-            Tip: Never share your PIN or verification codes. KudiPeak support
-            will never ask for them.
+        {/* Features */}
+        <SectionTitle icon="sparkles" title="What KudiPeak can do" />
+        <Card>
+          <BulletRow icon="repeat" text="Wallet-to-wallet transfer" />
+          <BulletRow icon="cash" text="Transfer to bank accounts" />
+          <BulletRow
+            icon="arrow-down-circle"
+            text="Fund wallet from bank (where supported)"
+          />
+          <BulletRow icon="receipt" text="Transaction history and receipts" />
+          <BulletRow icon="key" text="PIN-protected transfers" />
+        </Card>
+
+        {/* Support */}
+        <SectionTitle icon="help-circle" title="Support" />
+        <Card>
+          <Row
+            icon="mail"
+            label="Email"
+            value={supportEmail}
+            onPress={() => openLink(`mailto:${supportEmail}`)}
+            showChevron
+          />
+          <Divider />
+          <Row
+            icon="globe"
+            label="Website"
+            value="kudipeak.app"
+            onPress={() => openLink(website)}
+            showChevron
+          />
+          <Divider />
+          <Row
+            icon="chatbubbles"
+            label="Help"
+            value="Help & Support"
+            onPress={() => navigation.navigate("HelpSupport")}
+            showChevron
+          />
+        </Card>
+
+        {/* Address */}
+        <SectionTitle icon="home" title="Office" />
+        <Card>
+          {address.map((line, idx) => (
+            <Text
+              key={idx}
+              style={[styles.bodyText, idx > 0 && { marginTop: 4 }]}
+            >
+              {line}
+            </Text>
+          ))}
+        </Card>
+
+        {/* Legal */}
+        <SectionTitle icon="document-text" title="Legal" />
+        <Card>
+          <Text style={styles.bodyText}>{legalText}</Text>
+
+          {/* Clean legal links (text-only) */}
+          <View style={styles.legalTextLinks}>
+            <Text
+              style={styles.legalLink}
+              onPress={() => navigation.navigate("TermsOfService")}
+            >
+              Terms of Service
+            </Text>
+
+            <Text
+              style={styles.legalLink}
+              onPress={() => navigation.navigate("PrivacyPolicy")}
+            >
+              Privacy Policy
+            </Text>
+          </View>
+
+          <View style={styles.tipRow}>
+            <Text style={styles.tipText}>
+              Tip: Never share your PIN or verification codes. KudiPeak support
+              will never ask for them.
+            </Text>
+          </View>
+        </Card>
+
+        {/* Footer */}
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>
+            © {new Date().getFullYear()} KudiPeak
+          </Text>
+          <Text style={styles.footerSub}>
+            Built for speed, safety, and simplicity.
           </Text>
         </View>
-      </Card>
-
-      {/* Footer */}
-      <View style={styles.footer}>
-        <Text style={styles.footerText}>
-          © {new Date().getFullYear()} KudiPeak
-        </Text>
-        <Text style={styles.footerSub}>
-          Built for speed, safety, and simplicity.
-        </Text>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
@@ -259,24 +277,17 @@ function Badge({ icon, label }) {
   );
 }
 
-function Pill({ icon, label, onPress }) {
-  return (
-    <TouchableOpacity
-      style={styles.pill}
-      onPress={onPress}
-      activeOpacity={0.85}
-    >
-      <Ionicons name={icon} size={14} color="#111111" />
-      <Text style={styles.pillText}>{label}</Text>
-    </TouchableOpacity>
-  );
-}
-
 /* ---------------- styles ---------------- */
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: "#FFFFFF" },
-  content: { padding: 16, paddingBottom: 28 },
+
+  // ✅ Same “content” pattern as your AccountStatements page
+  content: {
+    paddingHorizontal: 16,
+    // paddingTop is set dynamically using headerHeight
+    paddingBottom: Platform.OS === "android" ? 96 : 48,
+  },
 
   top: { alignItems: "center", paddingTop: 6, paddingBottom: 8 },
   logoWrap: {
@@ -387,35 +398,22 @@ const styles = StyleSheet.create({
   },
   bulletText: { flex: 1, fontSize: 13, color: "#374151" },
 
-  legalLinks: {
+  legalTextLinks: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 10,
+    gap: 14,
     paddingBottom: 10,
+    paddingTop: 2,
   },
-  pill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    borderWidth: 1,
-    borderColor: "#ECEFF3",
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 999,
-    backgroundColor: "#FFFFFF",
-  },
-  pillText: { fontSize: 12, fontWeight: "800", color: "#111111" },
+  legalLink: { fontSize: 12, fontWeight: "800", color: "#0F766E" },
 
   tipRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 8,
     borderTopWidth: 1,
     borderTopColor: "#F1F5F9",
     paddingTop: 12,
     paddingBottom: 10,
   },
-  tipText: { flex: 1, fontSize: 12, lineHeight: 18, color: "#6B7280" },
+  tipText: { fontSize: 12, lineHeight: 18, color: "#6B7280" },
 
   footer: { alignItems: "center", marginTop: 18 },
   footerText: { fontSize: 12, color: "#6B7280" },

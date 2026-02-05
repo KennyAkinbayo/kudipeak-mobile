@@ -1,5 +1,6 @@
 // screens/ProfileDetailsScreen.js
 
+import { useHeaderHeight } from "@react-navigation/elements";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -13,6 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import {
   checkHandleAvailability,
   getMeUser,
@@ -22,6 +24,8 @@ import {
 } from "../services/user";
 
 export default function ProfileDetailsScreen() {
+  const headerHeight = useHeaderHeight(); // ✅ prevents content sliding behind header
+
   const [initial, setInitial] = useState(null);
 
   // editable fields
@@ -432,148 +436,165 @@ export default function ProfileDetailsScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.page}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
-      <ScrollView contentContainerStyle={styles.container}>
-        {loading ? (
-          <View style={{ paddingVertical: 24 }}>
-            <ActivityIndicator color="#00C853" />
-          </View>
-        ) : (
-          <>
-            <Text style={styles.label}>Email</Text>
-            <TextInput
-              style={styles.input}
-              value={email}
-              onChangeText={setEmail}
-              editable={!saving}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              placeholder="you@example.com"
-              placeholderTextColor="#9CA3AF"
-            />
-
-            <Text style={styles.label}>CashTag (handle)</Text>
-            <View style={styles.handleRow}>
-              <Text style={styles.handleAt}>@</Text>
+    <SafeAreaView style={styles.page} edges={["bottom"]}>
+      <KeyboardAvoidingView
+        style={styles.page}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={[
+            styles.container,
+            // ✅ Top protection so header never covers the top fields
+            { paddingTop: headerHeight - 220 },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {loading ? (
+            <View style={{ paddingVertical: 24 }}>
+              <ActivityIndicator color="#00C853" />
+            </View>
+          ) : (
+            <>
+              <Text style={styles.label}>Email</Text>
               <TextInput
-                style={[styles.input, styles.handleInput]}
-                value={handle}
-                onChangeText={setHandle}
+                style={styles.input}
+                value={email}
+                onChangeText={setEmail}
+                editable={!saving}
                 autoCapitalize="none"
                 autoCorrect={false}
-                editable={!saving}
-                placeholder="yourtag"
+                keyboardType="email-address"
+                placeholder="you@example.com"
                 placeholderTextColor="#9CA3AF"
-                maxLength={20}
               />
-            </View>
 
-            {handleStatus === "ok" && (
-              <Text style={[styles.meta, { color: "#059669" }]}>Available</Text>
-            )}
-            {handleStatus === "revert" && (
-              <Text style={[styles.meta, { color: "#059669" }]}>
-                Available (this was your previous tag)
-              </Text>
-            )}
-            {handleStatus === "same" && (
-              <Text style={styles.meta}>Unchanged</Text>
-            )}
-            {handleStatus === "taken" && (
-              <Text style={[styles.meta, { color: "#DC2626" }]}>
-                Already taken
-              </Text>
-            )}
-            {handleStatus === "historical" && (
-              <Text style={[styles.meta, { color: "#B45309" }]}>
-                Reserved (used before)
-              </Text>
-            )}
-            {handleStatus === "invalid" && (
-              <Text style={[styles.meta, { color: "#DC2626" }]}>
-                Invalid format
-              </Text>
-            )}
+              <Text style={styles.label}>CashTag (handle)</Text>
+              <View style={styles.handleRow}>
+                <Text style={styles.handleAt}>@</Text>
+                <TextInput
+                  style={[styles.input, styles.handleInput]}
+                  value={handle}
+                  onChangeText={setHandle}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  editable={!saving}
+                  placeholder="yourtag"
+                  placeholderTextColor="#9CA3AF"
+                  maxLength={20}
+                />
+              </View>
 
-            {renderHistory()}
-
-            <Text style={styles.label}>First name</Text>
-            <TextInput
-              style={styles.input}
-              value={firstName}
-              onChangeText={setFirst}
-              placeholder="First name"
-              placeholderTextColor="#9CA3AF"
-              autoCapitalize="words"
-              editable={!saving}
-            />
-
-            <Text style={styles.label}>Middle name (optional)</Text>
-            <TextInput
-              style={styles.input}
-              value={middleName}
-              onChangeText={setMiddle}
-              placeholder="Middle name"
-              placeholderTextColor="#9CA3AF"
-              autoCapitalize="words"
-              editable={!saving}
-            />
-
-            <Text style={styles.label}>Last name</Text>
-            <TextInput
-              style={styles.input}
-              value={lastName}
-              onChangeText={setLast}
-              placeholder="Last name"
-              placeholderTextColor="#9CA3AF"
-              autoCapitalize="words"
-              editable={!saving}
-            />
-
-            {/* ✅ Keep these visible + disabled */}
-            <Text style={styles.label}>Phone (coming soon)</Text>
-            <TextInput
-              style={[styles.input, styles.inputDisabled]}
-              editable={false}
-              placeholder="Not set"
-              placeholderTextColor="#9CA3AF"
-            />
-
-            <Text style={styles.label}>Address (coming soon)</Text>
-            <TextInput
-              style={[styles.input, styles.textarea, styles.inputDisabled]}
-              editable={false}
-              placeholder="Not set"
-              placeholderTextColor="#9CA3AF"
-              multiline
-            />
-
-            <TouchableOpacity
-              style={[styles.saveBtn, (saving || !dirty) && { opacity: 0.6 }]}
-              disabled={saving || !dirty}
-              onPress={onSave}
-              activeOpacity={0.85}
-            >
-              {saving ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.saveText}>Save Changes</Text>
+              {handleStatus === "ok" && (
+                <Text style={[styles.meta, { color: "#059669" }]}>
+                  Available
+                </Text>
               )}
-            </TouchableOpacity>
-          </>
-        )}
-      </ScrollView>
-    </KeyboardAvoidingView>
+              {handleStatus === "revert" && (
+                <Text style={[styles.meta, { color: "#059669" }]}>
+                  Available (this was your previous tag)
+                </Text>
+              )}
+              {handleStatus === "same" && (
+                <Text style={styles.meta}>Unchanged</Text>
+              )}
+              {handleStatus === "taken" && (
+                <Text style={[styles.meta, { color: "#DC2626" }]}>
+                  Already taken
+                </Text>
+              )}
+              {handleStatus === "historical" && (
+                <Text style={[styles.meta, { color: "#B45309" }]}>
+                  Reserved (used before)
+                </Text>
+              )}
+              {handleStatus === "invalid" && (
+                <Text style={[styles.meta, { color: "#DC2626" }]}>
+                  Invalid format
+                </Text>
+              )}
+
+              {renderHistory()}
+
+              <Text style={styles.label}>First name</Text>
+              <TextInput
+                style={styles.input}
+                value={firstName}
+                onChangeText={setFirst}
+                placeholder="First name"
+                placeholderTextColor="#9CA3AF"
+                autoCapitalize="words"
+                editable={!saving}
+              />
+
+              <Text style={styles.label}>Middle name (optional)</Text>
+              <TextInput
+                style={styles.input}
+                value={middleName}
+                onChangeText={setMiddle}
+                placeholder="Middle name"
+                placeholderTextColor="#9CA3AF"
+                autoCapitalize="words"
+                editable={!saving}
+              />
+
+              <Text style={styles.label}>Last name</Text>
+              <TextInput
+                style={styles.input}
+                value={lastName}
+                onChangeText={setLast}
+                placeholder="Last name"
+                placeholderTextColor="#9CA3AF"
+                autoCapitalize="words"
+                editable={!saving}
+              />
+
+              {/* ✅ Keep these visible + disabled */}
+              <Text style={styles.label}>Phone (coming soon)</Text>
+              <TextInput
+                style={[styles.input, styles.inputDisabled]}
+                editable={false}
+                placeholder="Not set"
+                placeholderTextColor="#9CA3AF"
+              />
+
+              <Text style={styles.label}>Address (coming soon)</Text>
+              <TextInput
+                style={[styles.input, styles.textarea, styles.inputDisabled]}
+                editable={false}
+                placeholder="Not set"
+                placeholderTextColor="#9CA3AF"
+                multiline
+              />
+
+              <TouchableOpacity
+                style={[styles.saveBtn, (saving || !dirty) && { opacity: 0.6 }]}
+                disabled={saving || !dirty}
+                onPress={onSave}
+                activeOpacity={0.85}
+              >
+                {saving ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={styles.saveText}>Save Changes</Text>
+                )}
+              </TouchableOpacity>
+            </>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: "#FFFFFF" },
-  container: { padding: 16 },
+
+  // ✅ SAME pattern as your AccountStatements/About: consistent behavior everywhere
+  container: {
+    paddingHorizontal: 16,
+    paddingBottom: Platform.OS === "android" ? 96 : 48,
+  },
 
   label: { color: "#6B7280", fontSize: 12, marginBottom: 6, marginTop: 8 },
   meta: { color: "#6B7280", fontSize: 12, marginTop: 4 },
