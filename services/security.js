@@ -15,7 +15,6 @@ function asError(e, fallback = "Request failed") {
 export async function getPinStatus() {
   try {
     const res = await api.get("/api/user/pin/status");
-    // supports either {hasPin:true} or { data: { hasPin:true } }
     return Boolean(res?.data?.hasPin ?? res?.data?.data?.hasPin);
   } catch (e) {
     throw asError(e, "Unable to load PIN status");
@@ -46,6 +45,7 @@ export async function setPin({ currentPin, newPin }) {
   }
 }
 
+/** POST /api/user/pin/verify */
 export async function verifyPin(pin) {
   try {
     const value = String(pin).trim();
@@ -57,6 +57,7 @@ export async function verifyPin(pin) {
   }
 }
 
+/** PATCH /api/user/pin/require */
 export async function toggleRequirePin(requirePin) {
   try {
     const res = await api.patch("/api/user/pin/require", {
@@ -69,9 +70,46 @@ export async function toggleRequirePin(requirePin) {
 }
 
 /**
+ * ✅ Forgot PIN (SECURE)
+ * POST /api/pin/forgot
+ * Auth-bound: backend sends code to the LOGGED-IN user's email on file.
+ * No email is accepted from the client.
+ */
+export async function requestPinResetCode() {
+  try {
+    const res = await api.post("/api/pin/forgot", {}); // no body needed
+    return res?.data;
+  } catch (e) {
+    throw asError(e, "Could not request PIN reset code");
+  }
+}
+
+/**
+ * ✅ Reset PIN with code (SECURE)
+ * POST /api/pin/reset
+ * Auth-bound: identifies user from token; body: { code, newPin }
+ */
+export async function resetPinWithCode({ code, newPin }) {
+  try {
+    const cleanCode = String(code || "").trim();
+    const cleanPin = String(newPin || "").trim();
+
+    if (!/^\d{6}$/.test(cleanCode)) throw new Error("Code must be 6 digits.");
+    if (!/^\d{4}$/.test(cleanPin)) throw new Error("PIN must be 4 digits.");
+
+    const res = await api.post("/api/pin/reset", {
+      code: cleanCode,
+      newPin: cleanPin,
+    });
+    return res?.data;
+  } catch (e) {
+    throw asError(e, "Could not reset PIN");
+  }
+}
+
+/**
  * PUT /api/auth/change-password
  * body: { currentPassword, newPassword }
- * -> returns { ok: true } (or whatever your backend returns)
  */
 export async function changePassword({ currentPassword, newPassword }) {
   try {

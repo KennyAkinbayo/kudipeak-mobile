@@ -31,20 +31,6 @@ api.interceptors.request.use(async (config) => {
     const token = await tokenGetter();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
-      console.log(
-        "REQ:",
-        (config.method || "GET").toUpperCase(),
-        (config.baseURL || "") + (config.url || ""),
-        "| token:",
-        String(token).slice(0, 12) + "..."
-      );
-    } else {
-      console.log(
-        "REQ:",
-        (config.method || "GET").toUpperCase(),
-        (config.baseURL || "") + (config.url || ""),
-        "| NO TOKEN"
-      );
     }
   }
   return config;
@@ -71,5 +57,5 @@ api.interceptors.response.use(
     }
 
     return Promise.reject(error);
-  }
+  },
 );

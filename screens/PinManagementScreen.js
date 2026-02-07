@@ -1,25 +1,25 @@
 // tappay/screens/PinManagementScreen.js
-// Cash App–like (clean white) Manage PIN screen
-// ✅ Backend/service calls untouched: getPinStatus(), setPin() from ../services/security
-
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  View,
-  Text,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
+  ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  ActivityIndicator,
-  Alert,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { getPinStatus, setPin } from "../services/security";
 
 export default function PinManagementScreen({ navigation, route }) {
-  const next = route?.params?.next; // keep your existing pattern if you use it
+  const next = route?.params?.next; // optional continuation route
+  const mode = route?.params?.mode; // "reset" | "setup" | undefined
+  const isResetMode = mode === "reset";
+  const isSetupMode = mode === "setup";
 
   // data
   const [hasPin, setHasPinState] = useState(false);
@@ -72,19 +72,43 @@ export default function PinManagementScreen({ navigation, route }) {
 
   const pinsMatch = useMemo(() => newPin === confirmPin, [newPin, confirmPin]);
 
+  const shouldAskCurrentPin = useMemo(() => {
+    // If user already has a PIN, normally we require currentPin...
+    // BUT in reset mode, we intentionally skip current PIN.
+    if (isResetMode) return false;
+    return hasPin;
+  }, [hasPin, isResetMode]);
+
   const canSave = useMemo(() => {
     if (saving || loading) return false;
 
-    // must be 4 digits
     if (!/^\d{4}$/.test(newPin)) return false;
     if (!/^\d{4}$/.test(confirmPin)) return false;
     if (!pinsMatch) return false;
 
-    // if user already has a PIN, currentPin is required and must be 4 digits
-    if (hasPin && !/^\d{4}$/.test(currentPin)) return false;
+    if (shouldAskCurrentPin && !/^\d{4}$/.test(currentPin)) return false;
 
     return true;
-  }, [saving, loading, hasPin, currentPin, newPin, confirmPin, pinsMatch]);
+  }, [
+    saving,
+    loading,
+    shouldAskCurrentPin,
+    currentPin,
+    newPin,
+    confirmPin,
+    pinsMatch,
+  ]);
+
+  const safeExit = () => {
+    // Always allow leaving this screen
+    if (navigation.canGoBack()) return navigation.goBack();
+
+    // If we were forced here from setup/reset, go home
+    navigation.reset({
+      index: 0,
+      routes: [{ name: next || "MainTabs" }],
+    });
+  };
 
   const onSave = async () => {
     if (!canSave) return;
@@ -92,9 +116,8 @@ export default function PinManagementScreen({ navigation, route }) {
     try {
       setSaving(true);
 
-      // ✅ backend call unchanged
       await setPin({
-        currentPin: hasPin ? currentPin : undefined,
+        currentPin: shouldAskCurrentPin ? currentPin : undefined,
         newPin,
       });
 
@@ -106,15 +129,26 @@ export default function PinManagementScreen({ navigation, route }) {
       setShowNew(false);
       setShowConfirm(false);
 
-      Alert.alert("Success", "PIN updated successfully.");
-
-      // optional flow continuation
-      if (next) {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: next }],
-        });
-      }
+      Alert.alert(
+        "Success",
+        isSetupMode ? "PIN set successfully." : "PIN updated successfully.",
+        [
+          {
+            text: "Continue",
+            onPress: () => {
+              // If they came from a forced flow, send them onward
+              if (next || isResetMode || isSetupMode) {
+                navigation.reset({
+                  index: 0,
+                  routes: [{ name: next || "MainTabs" }],
+                });
+                return;
+              }
+              safeExit();
+            },
+          },
+        ],
+      );
     } catch (e) {
       const msg =
         e?.response?.data?.error || e?.message || "Failed to save PIN.";
@@ -124,17 +158,38 @@ export default function PinManagementScreen({ navigation, route }) {
     }
   };
 
+  const goForgotPin = () => {
+    // Since backend is auth-bound now, you don't need email input.
+    navigation.navigate("ForgotPin", { next: next || "PinManagement" });
+  };
+
   return (
     <KeyboardAvoidingView
       style={styles.screen}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
+      {/* ✅ Always-visible top bar */}
+      <View style={styles.topBar}>
+        <TouchableOpacity
+          onPress={safeExit}
+          style={styles.topBtn}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="arrow-back" size={22} color="#111827" />
+        </TouchableOpacity>
+
+        <Text style={styles.topTitle}>
+          {isSetupMode ? "Set PIN" : "Manage PIN"}
+        </Text>
+
+        <View style={{ width: 42 }} />
+      </View>
+
       <ScrollView
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
         <Text style={styles.subtitle}>
           This PIN authorizes transfers. Keep it private.
         </Text>
@@ -147,10 +202,20 @@ export default function PinManagementScreen({ navigation, route }) {
             </View>
           ) : (
             <>
-              {/* Current PIN (only if hasPin) */}
-              {hasPin && (
+              {/* Current PIN (only if needed) */}
+              {shouldAskCurrentPin && (
                 <View style={{ marginTop: 10 }}>
-                  <Text style={styles.label}>Current PIN</Text>
+                  <View style={styles.rowHeader}>
+                    <Text style={styles.label}>Current PIN</Text>
+
+                    {/* Forgot PIN only makes sense when we require current PIN */}
+                    <TouchableOpacity
+                      onPress={goForgotPin}
+                      activeOpacity={0.85}
+                    >
+                      <Text style={styles.forgotLink}>Forgot PIN?</Text>
+                    </TouchableOpacity>
+                  </View>
 
                   <View style={styles.inputWrap}>
                     <TextInput
@@ -183,7 +248,9 @@ export default function PinManagementScreen({ navigation, route }) {
 
               {/* New PIN */}
               <View style={{ marginTop: 14 }}>
-                <Text style={styles.label}>New PIN</Text>
+                <Text style={styles.label}>
+                  {isResetMode ? "New PIN" : "New PIN"}
+                </Text>
 
                 <View style={styles.inputWrap}>
                   <TextInput
@@ -244,13 +311,11 @@ export default function PinManagementScreen({ navigation, route }) {
                   </TouchableOpacity>
                 </View>
 
-                {/* mismatch helper */}
                 {confirmPin.length > 0 && !pinsMatch ? (
                   <Text style={styles.errorText}>PINs do not match.</Text>
                 ) : null}
               </View>
 
-              {/* Info */}
               <View style={styles.hintRow}>
                 <Ionicons
                   name="information-circle-outline"
@@ -262,7 +327,6 @@ export default function PinManagementScreen({ navigation, route }) {
                 </Text>
               </View>
 
-              {/* Save */}
               <TouchableOpacity
                 style={[
                   styles.primaryBtn,
@@ -288,8 +352,33 @@ export default function PinManagementScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#FFFFFF" },
-  container: { padding: 16, paddingBottom: 28 },
 
+  // ✅ Top bar
+  topBar: {
+    height: 56,
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    borderBottomWidth: 1,
+    borderBottomColor: "#F3F4F6",
+    backgroundColor: "#FFFFFF",
+  },
+  topBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  topTitle: {
+    flex: 1,
+    textAlign: "center",
+    fontSize: 16,
+    fontWeight: "900",
+    color: "#111827",
+  },
+
+  container: { padding: 16, paddingBottom: 28 },
   subtitle: { marginTop: 6, fontSize: 14, color: "#6B7280", lineHeight: 20 },
 
   card: {
@@ -301,7 +390,14 @@ const styles = StyleSheet.create({
     padding: 14,
   },
 
+  rowHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+
   label: { fontSize: 12.5, color: "#6B7280", fontWeight: "800" },
+  forgotLink: { color: "#16A34A", fontWeight: "900", fontSize: 13 },
 
   inputWrap: {
     marginTop: 8,
@@ -357,9 +453,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  primaryBtnDisabled: {
-    backgroundColor: "#D1D5DB",
-  },
+  primaryBtnDisabled: { backgroundColor: "#D1D5DB" },
   primaryBtnText: { color: "#FFFFFF", fontSize: 16, fontWeight: "900" },
 
   center: { paddingVertical: 18, alignItems: "center" },
