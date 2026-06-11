@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "tappay",
-    "slug": "tappay",
+    "name": "Kudipeak",
+    "slug": "Kudipeak",
     "entryPoint": "./index.js",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "tappay",
+    "scheme": "Kudipeak",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
