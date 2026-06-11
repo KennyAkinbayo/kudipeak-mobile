@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import { getToken } from "../services/auth";
+import { getPinStatus } from "../services/security";
 
 export default function SplashScreen({ navigation }) {
   useEffect(() => {
@@ -8,10 +9,19 @@ export default function SplashScreen({ navigation }) {
       try {
         const token = await getToken();
 
-        setTimeout(() => {
-          if (token) navigation.replace("MainTabs");
-          else navigation.replace("Onboarding");
-        }, 3500);
+        if (!token) {
+          navigation.replace("Onboarding");
+          return;
+        }
+
+        // 🔐 Check PIN status
+        const hasPin = await getPinStatus();
+
+        if (!hasPin) {
+          navigation.replace("PinManagement", { mode: "setup" });
+        } else {
+          navigation.replace("MainTabs");
+        }
       } catch (e) {
         navigation.replace("Onboarding");
       }

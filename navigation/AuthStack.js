@@ -2,6 +2,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import LoginScreen from "../screens/LoginScreen";
 import SignupScreen from "../screens/SignupScreen";
 // ✅ NEW
+import EmailVerificationScreen from "../screens/EmailVerificationScreen";
 import ForgotPasswordScreen from "../screens/ForgotPasswordScreen";
 import ResetPasswordScreen from "../screens/ResetPasswordScreen";
 
@@ -15,6 +16,12 @@ export default function AuthStack() {
     >
       <Stack.Screen name="Login" component={LoginScreen} />
       <Stack.Screen name="Signup" component={SignupScreen} />
+
+      {/* ✅ Email Verification Screen */}
+      <Stack.Screen
+        name="EmailVerification"
+        component={EmailVerificationScreen}
+      />
 
       {/* ✅ NEW */}
       <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />

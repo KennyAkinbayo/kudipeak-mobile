@@ -1,24 +1,34 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import {
-  View,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
+  View,
 } from "react-native";
 
 export default function FundWalletScreen({ navigation }) {
   const [amount, setAmount] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleProceed = () => {
-    // Later connect to backend or Paystack/Flutterwave
-    console.log("Funding ₦" + amount);
-    navigation.goBack();
+  const handleProceed = async () => {
+    // later connect to flutterwave or paystack
+    if (!amount || loading) return;
+
+    try {
+      setLoading(true);
+
+      console.log("Funding ₦" + amount);
+
+      navigation.goBack();
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Fund Your Wallet</Text>
+      <Text style={styles.title}>Add Cash</Text>
       <TextInput
         style={styles.input}
         placeholder="Enter amount"
@@ -27,8 +37,12 @@ export default function FundWalletScreen({ navigation }) {
         value={amount}
         onChangeText={setAmount}
       />
-      <TouchableOpacity style={styles.btn} onPress={handleProceed}>
-        <Text style={styles.btnText}>Proceed</Text>
+      <TouchableOpacity
+        style={[styles.btn, loading && { opacity: 0.6 }]}
+        onPress={handleProceed}
+        disabled={loading}
+      >
+        <Text style={styles.btnText}>Continue</Text>
       </TouchableOpacity>
     </View>
   );

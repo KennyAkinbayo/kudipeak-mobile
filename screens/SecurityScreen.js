@@ -4,22 +4,31 @@
 // - Routes to Manage PIN + Change Password
 // - 2FA is a placeholder (Coming soon)
 
-import React from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
   Alert,
   Platform,
+  ScrollView,
   StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
-import { useNavigation } from "@react-navigation/native";
-import { Ionicons } from "@expo/vector-icons";
 
 export default function SecurityScreen() {
   const navigation = useNavigation();
+  const safeExit = () => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.reset({
+        index: 0,
+        routes: [{ name: "MainTabs" }],
+      });
+    }
+  };
 
   const go = (routeName) => {
     try {
@@ -57,6 +66,21 @@ export default function SecurityScreen() {
 
   return (
     <View style={styles.screen}>
+      {/* Top bar */}
+      <View style={styles.topBar}>
+        <TouchableOpacity
+          onPress={safeExit}
+          style={styles.topBtn}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="arrow-back" size={22} color="#0B0F14" />
+        </TouchableOpacity>
+
+        <Text style={styles.topTitle}>Security</Text>
+
+        <View style={{ width: 42 }} />
+      </View>
+
       {/* Prevent top status icons from overlapping content on Android */}
       <View style={styles.safeTop} />
 
@@ -182,4 +206,27 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
   },
   noteText: { flex: 1, fontSize: 12.5, color: "#6B7280", lineHeight: 18 },
+  topBar: {
+    height: 56,
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    borderBottomWidth: 1,
+    borderBottomColor: "#F3F4F6",
+    backgroundColor: "#FFFFFF",
+  },
+  topBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  topTitle: {
+    flex: 1,
+    textAlign: "center",
+    fontSize: 16,
+    fontWeight: "900",
+    color: "#0B0F14",
+  },
 });

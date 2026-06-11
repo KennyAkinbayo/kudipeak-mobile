@@ -70,6 +70,20 @@ export default function PinManagementScreen({ navigation, route }) {
     load();
   }, [load]);
 
+  useEffect(() => {
+    // Only block back navigation during forced flows
+    if (!isSetupMode && !isResetMode) return;
+
+    const sub = navigation.addListener("beforeRemove", (e) => {
+      // Allow programmatic resets
+      if (e.data.action?.type === "RESET") return;
+
+      e.preventDefault();
+    });
+
+    return sub;
+  }, [navigation, isSetupMode, isResetMode]);
+
   const pinsMatch = useMemo(() => newPin === confirmPin, [newPin, confirmPin]);
 
   const shouldAskCurrentPin = useMemo(() => {
@@ -100,13 +114,23 @@ export default function PinManagementScreen({ navigation, route }) {
   ]);
 
   const safeExit = () => {
-    // Always allow leaving this screen
-    if (navigation.canGoBack()) return navigation.goBack();
+    const redirectTo = route?.params?.redirectTo;
 
-    // If we were forced here from setup/reset, go home
+    // 🔥 If we were redirected from AddCash / Send / Withdraw
+    if (redirectTo) {
+      navigation.replace(redirectTo);
+      return;
+    }
+
+    // Normal behavior
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+      return;
+    }
+
     navigation.reset({
       index: 0,
-      routes: [{ name: next || "MainTabs" }],
+      routes: [{ name: "Security" }],
     });
   };
 
@@ -130,20 +154,24 @@ export default function PinManagementScreen({ navigation, route }) {
       setShowConfirm(false);
 
       Alert.alert(
-        "Success",
-        isSetupMode ? "PIN set successfully." : "PIN updated successfully.",
+        isSetupMode ? "PIN set" : "PIN updated",
+        isSetupMode
+          ? "Your PIN is ready. Keep it private."
+          : "Your PIN has been updated successfully.",
         [
           {
             text: "Continue",
             onPress: () => {
-              // If they came from a forced flow, send them onward
-              if (next || isResetMode || isSetupMode) {
+              // Forced flows should always end at a clean destination (single stack)
+              if (isSetupMode || isResetMode || next) {
                 navigation.reset({
                   index: 0,
                   routes: [{ name: next || "MainTabs" }],
                 });
                 return;
               }
+
+              // Normal usage: just exit back
               safeExit();
             },
           },
@@ -170,13 +198,17 @@ export default function PinManagementScreen({ navigation, route }) {
     >
       {/* ✅ Always-visible top bar */}
       <View style={styles.topBar}>
-        <TouchableOpacity
-          onPress={safeExit}
-          style={styles.topBtn}
-          activeOpacity={0.85}
-        >
-          <Ionicons name="arrow-back" size={22} color="#111827" />
-        </TouchableOpacity>
+        {isSetupMode || isResetMode ? (
+          <View style={{ width: 42 }} />
+        ) : (
+          <TouchableOpacity
+            onPress={safeExit}
+            style={styles.topBtn}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="arrow-back" size={22} color="#111827" />
+          </TouchableOpacity>
+        )}
 
         <Text style={styles.topTitle}>
           {isSetupMode ? "Set PIN" : "Manage PIN"}
@@ -184,7 +216,6 @@ export default function PinManagementScreen({ navigation, route }) {
 
         <View style={{ width: 42 }} />
       </View>
-
       <ScrollView
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"

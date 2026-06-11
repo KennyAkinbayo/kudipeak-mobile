@@ -78,15 +78,29 @@ export default function LoginScreen({ navigation }) {
       }
 
       await saveToken(token);
-
-      // Optional: load pin status for routing decisions (kept as your app already uses it)
+      let hasPin = false;
       try {
-        await getPinStatus();
+        hasPin = await getPinStatus();
       } catch {
-        // ignore; not required to sign in
+        hasPin = false;
       }
 
-      // Navigate to the app (keep your existing route name if different)
+      if (!hasPin) {
+        navigation.reset({
+          index: 0,
+          routes: [
+            {
+              name: "PinManagement",
+              params: {
+                mode: "setup",
+                next: "MainTabs",
+              },
+            },
+          ],
+        });
+        return;
+      }
+
       navigation.reset({
         index: 0,
         routes: [{ name: "MainTabs" }],

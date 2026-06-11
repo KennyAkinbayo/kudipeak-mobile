@@ -1,15 +1,16 @@
 // screens/TransactionDetailScreen.js
-import React, { useEffect, useState, useMemo } from "react";
+import { useNavigation, useRoute } from "@react-navigation/native";
+import * as Clipboard from "expo-clipboard";
+import { X as XIcon } from "lucide-react-native";
+import { useEffect, useMemo, useState } from "react";
 import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
   ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRoute, useNavigation } from "@react-navigation/native";
-import { ArrowUpRight, ArrowDownLeft, X as XIcon } from "lucide-react-native";
 import { getMeUser } from "../services/user"; // { email, handle, firstName, middleName, lastName, ... }
 
 function buildUserLabel(userObj) {
@@ -64,6 +65,11 @@ export default function TransactionDetailScreen() {
     );
   }
 
+  const reference = tx.id || tx.raw?.id;
+  const copyRef = async () => {
+    await Clipboard.setStringAsync(String(reference));
+  };
+
   const failed = String(tx.status).toLowerCase() === "failed";
   const positive = tx.amountSigned > 0 && !failed;
   const rawType = String(tx.raw?.type || "").toUpperCase();
@@ -82,7 +88,7 @@ export default function TransactionDetailScreen() {
 
   // Title similar to Activity
   let title = tx.name;
-  if (rawType === "FUND") title = "Cash added";
+  if (rawType === "FUND") title = "Wallet funded";
   else if (rawType === "WITHDRAW") title = "Withdrawal";
   else if (rawType === "TRANSFER") {
     title = tx.direction === "sent" ? "You sent money" : "You received money";
@@ -91,7 +97,7 @@ export default function TransactionDetailScreen() {
   // Amount label
   const amountPrefix = failed ? "" : positive ? "+" : "−";
   const amountDisplay = `${amountPrefix}₦${Math.abs(
-    tx.amountSigned
+    tx.amountSigned,
   ).toLocaleString()}`;
 
   // Sender / receiver display labels (from tx.raw)
@@ -151,23 +157,23 @@ export default function TransactionDetailScreen() {
 
   if (rawType === "TRANSFER") {
     if (tx.direction === "sent") {
-      // You sent: from TapPay, to other person
-      transferredFrom = "TapPay balance";
+      // You sent: from KudiPeak Wallet, to other person
+      transferredFrom = "KudiPeak Wallet";
       transferredTo = receiverLabel;
     } else {
-      // You received: from other person, to TapPay
+      // You received: from other person, to KudiPeak Wallet
       transferredFrom = senderLabel;
-      transferredTo = "TapPay balance";
+      transferredTo = "KudiPeak Wallet";
     }
   } else if (rawType === "FUND") {
-    transferredFrom = "External account";
-    transferredTo = "TapPay balance";
+    transferredFrom = "Bank account";
+    transferredTo = "KudiPeak Wallet";
   } else if (rawType === "WITHDRAW") {
-    transferredFrom = "TapPay balance";
-    transferredTo = "External account";
+    transferredFrom = "KudiPeak wallet";
+    transferredTo = "Bank account";
   } else {
-    transferredFrom = "TapPay";
-    transferredTo = "TapPay";
+    transferredFrom = "KudiPeak Wallet";
+    transferredTo = "KudiPeak Wallet";
   }
 
   const close = () => {
@@ -202,8 +208,8 @@ export default function TransactionDetailScreen() {
                 failed
                   ? { color: "#E53935" }
                   : positive
-                  ? { color: "#00C853" }
-                  : { color: "#000" },
+                    ? { color: "#00C853" }
+                    : { color: "#000" },
               ]}
             >
               {amountDisplay}
@@ -220,7 +226,14 @@ export default function TransactionDetailScreen() {
           <View style={styles.detailRow}>
             <Text style={styles.detailIcon}>{failed ? "!" : "✓"}</Text>
             <View style={styles.detailTextWrap}>
-              <Text style={styles.detailLabel}>{statusLabel}</Text>
+              <Text
+                style={[
+                  styles.detailLabel,
+                  failed ? styles.statusFailed : styles.statusSuccess,
+                ]}
+              >
+                {statusLabel}
+              </Text>
               <Text style={styles.detailSub}>{statusDetail}</Text>
             </View>
           </View>
@@ -248,8 +261,15 @@ export default function TransactionDetailScreen() {
             <View style={styles.detailRow}>
               <Text style={styles.detailIcon}>#</Text>
               <View style={styles.detailTextWrap}>
-                <Text style={styles.detailLabel}>Reference</Text>
-                <Text style={styles.detailSub}>{tx.id}</Text>
+                <View style={styles.row}>
+                  <Text style={styles.label}>Reference</Text>
+
+                  <TouchableOpacity onPress={copyRef}>
+                    <Text style={{ color: "#00C244", fontWeight: "600" }}>
+                      {reference}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             </View>
           )}
@@ -337,8 +357,8 @@ const styles = StyleSheet.create({
 
   detailRow: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    marginBottom: 16,
+    alignItems: "center",
+    marginBottom: 14,
   },
   detailIcon: {
     width: 24,
@@ -357,7 +377,7 @@ const styles = StyleSheet.create({
   },
   detailSub: {
     fontSize: 13,
-    color: "#555",
+    color: "#666",
     marginTop: 2,
   },
 
@@ -374,5 +394,14 @@ const styles = StyleSheet.create({
     marginTop: 40,
     textAlign: "center",
     color: "#000",
+  },
+  statusSuccess: {
+    color: "#00C244",
+    fontWeight: "600",
+  },
+
+  statusFailed: {
+    color: "#E5484D",
+    fontWeight: "600",
   },
 });

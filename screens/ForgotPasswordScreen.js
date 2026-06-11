@@ -35,8 +35,12 @@ export default function ForgotPasswordScreen({ navigation }) {
     try {
       setBusy(true);
 
+      // const API_BASE =
+      //  process.env.EXPO_PUBLIC_API_URL || "http://192.168.1.218:5000";
+
       const API_BASE =
-        process.env.EXPO_PUBLIC_API_URL || "http://192.168.1.218:5000";
+        process.env.EXPO_PUBLIC_API_URL ||
+        "https://tappay-backend-1.onrender.com";
 
       const res = await fetch(`${API_BASE}/api/auth/password/forgot`, {
         method: "POST",

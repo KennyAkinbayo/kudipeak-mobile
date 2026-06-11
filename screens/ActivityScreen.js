@@ -1,33 +1,28 @@
-import React, {
-  useEffect,
-  useMemo,
-  useState,
-  useCallback,
-  useRef,
-} from "react";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
 import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  RefreshControl,
   ActivityIndicator,
-  TouchableOpacity,
   Alert,
+  FlatList,
   Modal,
+  RefreshControl,
+  StyleSheet,
+  Text,
   TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ArrowUpRight, ArrowDownLeft } from "lucide-react-native";
 
-import { getHistoryNormalized } from "../services/wallet";
 import {
-  getRequests,
   acceptRequest,
-  rejectRequest,
   cancelRequest,
+  getRequests,
+  rejectRequest,
 } from "../services/requests";
+import { getHistoryNormalized } from "../services/wallet";
 
 const FILTERS = ["All", "Sent", "Received", "Failed", "Requests"];
 
@@ -172,7 +167,7 @@ export default function ActivityScreen() {
   // badge counts ONLY incoming pending
   const pendingRequestsCount = useMemo(() => {
     const incCount = (incomingReq || []).filter(
-      (r) => String(r.status).toUpperCase() === "PENDING"
+      (r) => String(r.status).toUpperCase() === "PENDING",
     ).length;
     return incCount;
   }, [incomingReq]);
@@ -187,12 +182,22 @@ export default function ActivityScreen() {
       }
 
       const txs = await getHistoryNormalized(pageToLoad);
-      setItems((prev) => (append ? [...prev, ...txs] : txs));
+      setItems((prev) => {
+        if (!append) return txs;
 
-      setHasMore(txs.length === 20);
+        const merged = [...prev, ...txs];
+
+        const unique = merged.filter(
+          (item, index, self) =>
+            index === self.findIndex((t) => t.id === item.id),
+        );
+
+        return unique;
+      });
+      setHasMore(txs.length >= 20);
       setPage(pageToLoad);
     } catch (e) {
-      console.log("History error:", e?.message || e);
+      // console.log("History error:", e?.message || e);
       setError(true);
     } finally {
       setLoading(false);
@@ -212,7 +217,7 @@ export default function ActivityScreen() {
       setIncomingReq(incoming);
       setOutgoingReq(outgoing);
     } catch (e) {
-      console.log("Requests load error:", e?.message || e);
+      // console.log("Requests load error:", e?.message || e);
       setReqError(true);
       setIncomingReq([]);
       setOutgoingReq([]);
@@ -251,10 +256,10 @@ export default function ActivityScreen() {
         } finally {
           pollInFlightRef.current = false;
         }
-      }, 6000); // every 6 seconds
+      }, 60000); // every 60 seconds
 
       return () => clearInterval(intervalId);
-    }, [loadTx, loadRequests])
+    }, [loadTx, loadRequests]),
   );
 
   const onRefresh = () => {
@@ -269,7 +274,8 @@ export default function ActivityScreen() {
       hasMore &&
       !loading &&
       !refreshing &&
-      active !== "Requests"
+      active !== "Requests" &&
+      items.length > 0
     ) {
       loadTx(page + 1, true);
     }
@@ -353,15 +359,17 @@ export default function ActivityScreen() {
       minute: "2-digit",
     });
 
-    const rawType = String(item.raw?.type || "").toUpperCase();
+    //const rawType = String(item.raw?.type || "").toUpperCase();
+
+    const rawType = String(item.raw?.type ?? item.type ?? "").toUpperCase();
     let title = item.name;
     let subtitle = item.subtitle;
 
     if (rawType === "FUND") {
-      title = "Cash added";
+      title = "Wallet Funded";
       subtitle = item.raw?.description || `Cash added · ${time}`;
     } else if (rawType === "WITHDRAW") {
-      title = "Cash out";
+      title = "Withdrawal";
       subtitle = item.raw?.description || `Cash out · ${time}`;
     } else if (rawType === "TRANSFER") {
       const senderLabel =
@@ -517,7 +525,7 @@ export default function ActivityScreen() {
         day: "numeric",
         hour: "2-digit",
         minute: "2-digit",
-      }
+      },
     );
 
     let title;
@@ -694,7 +702,7 @@ export default function ActivityScreen() {
         {showingRequests ? (
           reqLoading && !refreshing ? (
             <View style={{ padding: 20 }}>
-              <ActivityIndicator color="#00C244" />
+              <ActivityIndicator size="large" color="#00C244" />
             </View>
           ) : (
             <FlatList
@@ -721,7 +729,7 @@ export default function ActivityScreen() {
           )
         ) : loading && !refreshing ? (
           <View style={{ padding: 20 }}>
-            <ActivityIndicator color="#00C244" />
+            <ActivityIndicator size="large" color="#00C244" />
           </View>
         ) : (
           <FlatList
@@ -742,16 +750,16 @@ export default function ActivityScreen() {
             onEndReached={onEndReached}
             ListEmptyComponent={
               <View style={styles.empty}>
-                <Text style={styles.emptyTitle}>No activity yet</Text>
+                <Text style={styles.emptyTitle}>No transactions yet</Text>
                 <Text style={styles.emptyMeta}>
-                  Make a transfer or fund your wallet to see transactions.
+                  Add cash or send money to see your activity.
                 </Text>
               </View>
             }
             ListFooterComponent={
               loadingMore ? (
                 <View style={{ paddingVertical: 10 }}>
-                  <ActivityIndicator color="#00C244" />
+                  <ActivityIndicator size="large" color="#00C244" />
                 </View>
               ) : null
             }
@@ -875,15 +883,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     backgroundColor: "#FFFFFF",
-    padding: 12,
+    padding: 14,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: "#E5E7EB",
-    marginBottom: 10,
+    marginBottom: 14,
   },
   rowLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
 
-  name: { color: "#111827", fontSize: 14, fontWeight: "700" },
+  name: { color: "#111827", fontSize: 15, fontWeight: "700" },
   subtitle: { color: "#6B7280", fontSize: 12, marginTop: 2 },
   amount: { fontSize: 15, fontWeight: "800" },
 

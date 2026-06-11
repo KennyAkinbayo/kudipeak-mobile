@@ -1,15 +1,17 @@
 // tappay/screens/NotificationScreen.js
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  View,
-  Text,
-  StyleSheet,
   ActivityIndicator,
-  Switch,
-  ScrollView,
-  TouchableOpacity,
   Alert,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
+
 import {
   getNotificationSettings,
   updateNotificationSettings,
@@ -62,7 +64,7 @@ export default function NotificationScreen() {
 
   const current = useMemo(
     () => ({ txIncoming, txOutgoing, txFailed, security, marketing }),
-    [txIncoming, txOutgoing, txFailed, security, marketing]
+    [txIncoming, txOutgoing, txFailed, security, marketing],
   );
 
   const isDirty = useMemo(() => {
@@ -95,7 +97,7 @@ export default function NotificationScreen() {
       setSecurity(normalized.security);
       setMarketing(normalized.marketing);
 
-      setInitial(normalized); // ✅ now not dirty
+      setInitial(normalized);
       Alert.alert("Saved", "Notification preferences updated.");
     } catch (e) {
       Alert.alert("Error", "Unable to save notification settings.");
@@ -116,27 +118,31 @@ export default function NotificationScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Text style={styles.subtitle}>
-        Choose what you want to be notified about.
+        Choose what you want to be notified about. Alerts are sent by email for
+        now.
       </Text>
 
       <Section title="Transactions">
         <Row
+          icon="arrow-down-circle-outline"
           title="Incoming money"
-          subtitle="Get notified when you receive money."
+          subtitle="Get notified by email when you receive money."
           value={txIncoming}
           onValueChange={setTxIncoming}
         />
         <Divider />
         <Row
+          icon="arrow-up-circle-outline"
           title="Outgoing money"
-          subtitle="Get notified when you send money."
+          subtitle="Get notified by email when you send money."
           value={txOutgoing}
           onValueChange={setTxOutgoing}
         />
         <Divider />
         <Row
+          icon="alert-circle-outline"
           title="Failed transactions"
-          subtitle="Get notified when a transfer fails."
+          subtitle="Get notified by email when a transfer fails."
           value={txFailed}
           onValueChange={setTxFailed}
         />
@@ -144,8 +150,9 @@ export default function NotificationScreen() {
 
       <Section title="Security">
         <Row
+          icon="shield-checkmark-outline"
           title="Security alerts"
-          subtitle="Login or sensitive account actions."
+          subtitle="Login or sensitive account actions (email alerts)."
           value={security}
           onValueChange={setSecurity}
         />
@@ -153,6 +160,7 @@ export default function NotificationScreen() {
 
       <Section title="Updates">
         <Row
+          icon="sparkles-outline"
           title="Product updates"
           subtitle="New features and improvements."
           value={marketing}
@@ -171,11 +179,11 @@ export default function NotificationScreen() {
         </Text>
       </TouchableOpacity>
 
-      {!isDirty ? (
-        <Text style={styles.note}>Your preferences are up to date.</Text>
-      ) : (
-        <Text style={styles.note}>You have unsaved changes.</Text>
-      )}
+      <Text style={styles.note}>
+        {!isDirty
+          ? "Your preferences are up to date."
+          : "You have unsaved changes."}
+      </Text>
     </ScrollView>
   );
 }
@@ -191,15 +199,35 @@ function Section({ title, children }) {
   );
 }
 
-function Row({ title, subtitle, value, onValueChange }) {
+function Row({ icon, title, subtitle, value, onValueChange }) {
   return (
     <View style={styles.row}>
+      <View style={styles.iconBox}>
+        <Ionicons name={icon} size={18} color="#16A34A" />
+      </View>
+
       <View style={{ flex: 1, paddingRight: 12 }}>
         <Text style={styles.rowTitle}>{title}</Text>
         {!!subtitle && <Text style={styles.rowSubtitle}>{subtitle}</Text>}
+
+        <View style={styles.channelsRow}>
+          <View style={styles.channelOn}>
+            <Ionicons name="mail-outline" size={14} color="#16A34A" />
+            <Text style={styles.channelTextOn}>Email</Text>
+          </View>
+          <View style={styles.channelOff}>
+            <Ionicons name="call-outline" size={14} color="#9CA3AF" />
+            <Text style={styles.channelTextOff}>Phone/SMS (soon)</Text>
+          </View>
+        </View>
       </View>
 
-      <Switch value={value} onValueChange={onValueChange} />
+      <Switch
+        value={value}
+        onValueChange={onValueChange}
+        trackColor={{ false: "#E5E7EB", true: "#86EFAC" }}
+        thumbColor={value ? "#16A34A" : "#F3F4F6"}
+      />
     </View>
   );
 }
@@ -208,7 +236,7 @@ function Divider() {
   return <View style={styles.divider} />;
 }
 
-/* ---------- Styles (white, Cash App-like) ---------- */
+/* ---------- Styles ---------- */
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#FFFFFF" },
@@ -222,7 +250,6 @@ const styles = StyleSheet.create({
   },
   loadingText: { marginTop: 10, color: "#6B7280", fontSize: 13 },
 
-  title: { fontSize: 28, fontWeight: "800", color: "#111827" },
   subtitle: { marginTop: 6, fontSize: 14, color: "#6B7280", lineHeight: 20 },
 
   sectionTitle: {
@@ -230,7 +257,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#6B7280",
     marginBottom: 8,
-    letterSpacing: 0.2,
   },
 
   card: {
@@ -246,15 +272,50 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
   },
+
+  iconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#ECFDF5",
+    borderWidth: 1,
+    borderColor: "#D1FAE5",
+    marginRight: 10,
+  },
+
   rowTitle: { fontSize: 15, fontWeight: "800", color: "#111827" },
-  rowSubtitle: {
-    marginTop: 3,
-    fontSize: 12.5,
-    color: "#6B7280",
-    lineHeight: 18,
+  rowSubtitle: { marginTop: 3, fontSize: 12.5, color: "#6B7280" },
+
+  channelsRow: { marginTop: 8, flexDirection: "row", gap: 8 },
+
+  channelOn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: "#ECFDF5",
+    borderWidth: 1,
+    borderColor: "#D1FAE5",
   },
+  channelOff: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: "#F9FAFB",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+  },
+
+  channelTextOn: { color: "#166534", fontSize: 12, fontWeight: "800" },
+  channelTextOff: { color: "#6B7280", fontSize: 12, fontWeight: "700" },
 
   divider: { height: 1, backgroundColor: "#E5E7EB" },
 

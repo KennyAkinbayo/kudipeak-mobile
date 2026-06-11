@@ -4,7 +4,8 @@ import { resetToAuth } from "../navigation/navigationRef";
 import { clearToken } from "./auth";
 
 // ✅ keep one base url
-export const BASE_URL = "http://192.168.1.218:5000";
+//export const BASE_URL = "http://192.168.1.218:5000"; if i wanna use the local database
+export const BASE_URL = "https://tappay-backend-1.onrender.com";
 
 // Build absolute URL for images if backend returns relative path
 export function toAbsoluteUrl(maybeRelative) {

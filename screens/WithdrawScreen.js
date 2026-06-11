@@ -1,20 +1,21 @@
-import React, { useMemo, useState, useCallback } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
+import * as Haptics from "expo-haptics";
+import { useCallback, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
+  Modal,
   SafeAreaView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-  ActivityIndicator,
-  Modal,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useFocusEffect } from "@react-navigation/native";
-import { Ionicons } from "@expo/vector-icons";
 
+import { getPinStatus, verifyPin } from "../services/security"; // ✅ keep
 import { withdraw } from "../services/wallet";
-import { verifyPin } from "../services/security"; // ✅ keep
 
 // ✅ NEW: banks services (no backend change)
 import { getLinkedBanks, setDefaultBank } from "../services/banks";
@@ -22,10 +23,11 @@ import { getLinkedBanks, setDefaultBank } from "../services/banks";
 export default function WithdrawScreen({ navigation }) {
   const insets = useSafeAreaInsets();
 
-  const [step, setStep] = useState("amount"); // "amount" | "pin"
   const [amountStr, setAmountStr] = useState("0");
   const [pin, setPin] = useState("");
   const [loading, setLoading] = useState(false);
+  // show Pin pad
+  const [showPinPad, setShowPinPad] = useState(false);
 
   // ✅ banks
   const [banksLoading, setBanksLoading] = useState(true);
@@ -38,6 +40,36 @@ export default function WithdrawScreen({ navigation }) {
   const [successOpen, setSuccessOpen] = useState(false);
   const [successTitle, setSuccessTitle] = useState("Cash out completed");
   const [successMsg, setSuccessMsg] = useState("");
+
+  // 🔒 PIN Guard — PASTE THIS HERE
+  useFocusEffect(
+    useCallback(() => {
+      let mounted = true;
+
+      (async () => {
+        try {
+          const hasPin = await getPinStatus();
+          if (!mounted) return;
+
+          if (!hasPin) {
+            navigation.navigate("PinManagement", {
+              mode: "setup",
+              next: "AddCash",
+            });
+          }
+        } catch {
+          navigation.navigate("PinManagement", {
+            mode: "setup",
+            next: "AddCash",
+          });
+        }
+      })();
+
+      return () => {
+        mounted = false;
+      };
+    }, [navigation]),
+  );
 
   const amountNumber = useMemo(() => {
     const n = Number(amountStr);
@@ -79,7 +111,38 @@ export default function WithdrawScreen({ navigation }) {
   useFocusEffect(
     useCallback(() => {
       loadBanks();
-    }, [loadBanks])
+    }, [loadBanks]),
+  );
+
+  // 🔒 Enforce PIN existence before allowing Withdraw
+  useFocusEffect(
+    useCallback(() => {
+      let mounted = true;
+
+      (async () => {
+        try {
+          const hasPin = await getPinStatus();
+
+          if (!mounted) return;
+
+          if (!hasPin) {
+            navigation.navigate("PinManagement", {
+              mode: "setup",
+              next: "Withdraw",
+            });
+          }
+        } catch {
+          navigation.navigate("PinManagement", {
+            mode: "setup",
+            next: "Withdraw",
+          });
+        }
+      })();
+
+      return () => {
+        mounted = false;
+      };
+    }, [navigation]),
   );
 
   const selectedBank = useMemo(() => {
@@ -101,7 +164,6 @@ export default function WithdrawScreen({ navigation }) {
     (Array.isArray(banks) && banks.length === 0);
 
   const resetAll = () => {
-    setStep("amount");
     setAmountStr("0");
     setPin("");
     setLoading(false);
@@ -117,7 +179,20 @@ export default function WithdrawScreen({ navigation }) {
       return setAmountStr(next === "" ? "0" : next);
     }
 
+    if (key === ".") {
+      // prevent multiple dots
+      if (amountStr.includes(".")) return;
+
+      return setAmountStr((prev) => prev + ".");
+    }
+
     if (!/^\d$/.test(key)) return;
+
+    if (amountStr.includes(".")) {
+      const decimals = amountStr.split(".")[1] || "";
+
+      if (decimals.length >= 2) return;
+    }
 
     if (amountStr === "0") return setAmountStr(key);
     if (amountStr.length >= 9) return;
@@ -186,16 +261,15 @@ export default function WithdrawScreen({ navigation }) {
         pin: pinValue,
         note: "",
       });
-
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setSuccessTitle("Cash out completed");
+
       const bankLine = selectedBank
         ? `to ${selectedBank.bankName} •••• ${
             selectedBank.accountLast4 || "----"
           }`
         : "";
-      setSuccessMsg(
-        `${formatNaira(amountNumber)} has been queued for cash out ${bankLine}.`
-      );
+      setSuccessMsg(`₦${amountStr} has been queued for cash out ${bankLine}.`);
       setSuccessOpen(true);
     } catch (e) {
       // ✅ show clearer backend errors when present
@@ -242,17 +316,6 @@ export default function WithdrawScreen({ navigation }) {
     if (nextPin.length === 4) {
       await submitWithdraw(nextPin);
     }
-  };
-
-  const goToPinStep = async () => {
-    if (!canContinueAmount) return;
-
-    // Ensure selected bank is default before moving forward
-    const ok = await ensureDefaultSelected();
-    if (!ok) return;
-
-    setStep("pin");
-    setPin("");
   };
 
   const closeSuccess = () => {
@@ -328,56 +391,25 @@ export default function WithdrawScreen({ navigation }) {
           )}
         </View>
 
-        {step === "amount" ? (
-          <>
-            <Text style={styles.bigAmount}>{formatNaira(amountNumber)}</Text>
+        {/* AMOUNT */}
+        <Text style={styles.bigAmount}>₦{amountStr}</Text>
 
-            <View style={styles.keypadWrap}>
-              <Keypad onKey={onAmountKey} disabled={amountKeypadDisabled} />
-            </View>
+        {/* KEYPAD */}
+        <View style={styles.keypadWrap}>
+          <Keypad onKey={onAmountKey} disabled={amountKeypadDisabled} showDot />
+        </View>
 
-            <BottomButton
-              label="Continue"
-              enabled={canContinueAmount}
-              loading={loading || settingDefault}
-              onPress={goToPinStep}
-              bottomInset={insets.bottom}
-            />
-          </>
-        ) : (
-          <>
-            <Text style={styles.pinTitle}>Confirm your Cash PIN</Text>
-            <PinDots value={pin} />
-
-            <View style={styles.keypadWrap}>
-              <Keypad
-                onKey={onPinKey}
-                disabled={loading || settingDefault}
-                showDot={false}
-              />
-            </View>
-
-            <TouchableOpacity
-              style={styles.secondaryBack}
-              onPress={() => {
-                if (loading || settingDefault) return;
-                setStep("amount");
-                setPin("");
-              }}
-              disabled={loading || settingDefault}
-            >
-              <Text style={styles.secondaryBackText}>Back</Text>
-            </TouchableOpacity>
-
-            <BottomButton
-              label="Continue"
-              enabled={canSubmitPin}
-              loading={loading || settingDefault}
-              onPress={() => submitWithdraw(pin)}
-              bottomInset={insets.bottom}
-            />
-          </>
-        )}
+        {/* CONTINUE BUTTON */}
+        <BottomButton
+          label="Continue"
+          enabled={canContinueAmount}
+          loading={loading || settingDefault}
+          onPress={() => {
+            setPin("");
+            setShowPinPad(true);
+          }}
+          bottomInset={insets.bottom}
+        />
 
         {/* ✅ Bank Picker Modal */}
         <Modal
@@ -444,6 +476,86 @@ export default function WithdrawScreen({ navigation }) {
               </TouchableOpacity>
             </TouchableOpacity>
           </TouchableOpacity>
+        </Modal>
+
+        <Modal visible={showPinPad} animationType="slide">
+          <View style={{ flex: 1, backgroundColor: "#fff" }}>
+            {/* HEADER */}
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: 16,
+              }}
+            >
+              <TouchableOpacity
+                onPress={() => {
+                  setShowPinPad(false);
+                  setPin("");
+                }}
+              >
+                <Text style={{ fontSize: 20 }}>✕</Text>
+              </TouchableOpacity>
+
+              <Text style={{ fontSize: 16, fontWeight: "600" }}>Enter PIN</Text>
+
+              <View style={{ width: 24 }} />
+            </View>
+
+            {/* AMOUNT */}
+            <Text
+              style={{
+                textAlign: "center",
+                fontSize: 36,
+                fontWeight: "800",
+                marginTop: 10,
+              }}
+            >
+              ₦{amountStr}
+            </Text>
+
+            {/* BANK */}
+            {selectedBank && (
+              <Text
+                style={{
+                  textAlign: "center",
+                  color: "#6B7280",
+                  marginBottom: 16,
+                }}
+              >
+                To {selectedBank.bankName} ••••{" "}
+                {selectedBank.accountLast4 || "----"}
+              </Text>
+            )}
+
+            {/* PIN DOTS */}
+            <PinDots value={pin} />
+
+            {/* KEYPAD */}
+            <Keypad
+              onKey={async (key) => {
+                if (loading) return;
+
+                if (key === "back") {
+                  setPin((prev) => prev.slice(0, -1));
+                  return;
+                }
+
+                if (!/^\d$/.test(key)) return;
+
+                if (pin.length < 4) {
+                  const nextPin = pin + key;
+                  setPin(nextPin);
+
+                  if (nextPin.length === 4) {
+                    await submitWithdraw(nextPin);
+                    setShowPinPad(false);
+                  }
+                }
+              }}
+            />
+          </View>
         </Modal>
 
         {/* ✅ Success Modal */}

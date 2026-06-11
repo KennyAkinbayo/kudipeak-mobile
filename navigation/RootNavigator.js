@@ -61,7 +61,12 @@ export default function RootNavigator() {
       <Stack.Screen
         name="PinManagement"
         component={PinManagementScreen}
-        options={{ headerShown: true, title: "Manage PIN" }}
+        options={{
+          headerShown: true,
+          title: "Manage PIN",
+          gestureEnabled: false,
+          headerBackVisible: false,
+        }}
       />
       <Stack.Screen
         name="SendMoney"

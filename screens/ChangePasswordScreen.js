@@ -7,25 +7,27 @@
 // causing React to treat it as a new component type on each render -> TextInputs remounted -> focus lost.
 // This version defines Field as a top-level component so focus stays stable.
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  View,
-  Text,
-  StyleSheet,
   ActivityIndicator,
-  TouchableOpacity,
   Alert,
-  TextInput,
-  ScrollView,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { resetToAuth } from "../navigation/navigationRef";
 import { api } from "../services/api"; // keeps your existing /api/user/me call (non-blocking banner)
+import { clearToken } from "../services/auth";
 import {
+  changePassword,
   getPinStatus,
   toggleRequirePin,
-  changePassword,
 } from "../services/security";
 
 /** Stable (top-level) input field component so TextInput focus does NOT reset on every keystroke */
@@ -160,7 +162,7 @@ export default function ChangePasswordScreen() {
     if (newPassword.length < 6) {
       Alert.alert(
         "Weak password",
-        "New password must be at least 6 characters."
+        "New password must be at least 6 characters.",
       );
       return;
     }
@@ -180,6 +182,28 @@ export default function ChangePasswordScreen() {
       setNewPassword("");
       setConfirmNew("");
       Alert.alert("Success", "Password changed successfully.");
+      Alert.alert(
+        "Success",
+        "Password changed successfully. Please log in again.",
+        [
+          {
+            text: "OK",
+            onPress: async () => {
+              try {
+                await clearToken();
+              } catch (e2) {
+                console.log(
+                  "Error clearing token after password change:",
+                  e2?.message || e2,
+                );
+              }
+              // Reset navigation stack to Auth (prevents back navigation into app)
+              resetToAuth();
+            },
+          },
+        ],
+        { cancelable: false },
+      );
     } catch (e) {
       const msg =
         e?.response?.data?.error || e?.message || "Failed to change password.";

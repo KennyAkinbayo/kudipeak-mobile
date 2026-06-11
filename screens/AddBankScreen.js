@@ -1,11 +1,6 @@
 // tappay/screens/AddBankScreen.js
-import React, {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useCallback,
-} from "react";
+import { useFocusEffect } from "@react-navigation/native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -20,13 +15,12 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";
 
 import {
-  fetchNigerianBanks,
-  resolveBankAccount,
   addLinkedBank,
+  fetchNigerianBanks,
   getLinkedBanks,
+  resolveBankAccount,
 } from "../services/banks";
 
 export default function AddBankScreen({ navigation }) {
@@ -63,10 +57,18 @@ export default function AddBankScreen({ navigation }) {
     (async () => {
       try {
         setLoadingBanks(true);
+        console.log("[BANKS] Starting fetch...");
         const data = await fetchNigerianBanks();
+        console.log("[BANKS] Result:", data);
         if (mounted) setBanks(Array.isArray(data) ? data : []);
       } catch (e) {
-        console.log("Failed to load banks:", e?.message || e);
+        console.log(
+          "[BANKS] ERROR:",
+          e?.response?.status,
+          e?.response?.data,
+          e?.message,
+        );
+
         if (mounted) setBanks([]);
       } finally {
         if (mounted) setLoadingBanks(false);
@@ -100,7 +102,7 @@ export default function AddBankScreen({ navigation }) {
   useFocusEffect(
     useCallback(() => {
       loadLinkedBanks();
-    }, [loadLinkedBanks])
+    }, [loadLinkedBanks]),
   );
 
   // Dedupe banks defensively
@@ -114,7 +116,7 @@ export default function AddBankScreen({ navigation }) {
       if (!map.has(code)) map.set(code, { code, name });
     }
     return Array.from(map.values()).sort((a, b) =>
-      a.name.localeCompare(b.name)
+      a.name.localeCompare(b.name),
     );
   }, [banks]);
 
@@ -155,7 +157,7 @@ export default function AddBankScreen({ navigation }) {
           b?.account_last4 ??
           b?.last4 ??
           b?.account_last_4 ??
-          ""
+          "",
       ).replace(/\D/g, "");
 
       const sameBank = bCode && bCode === bankCode;
@@ -185,7 +187,7 @@ export default function AddBankScreen({ navigation }) {
       if (!name) {
         Alert.alert(
           "Not verified",
-          "Please enter a valid account number and wait for the account name to appear."
+          "Please enter a valid account number and wait for the account name to appear.",
         );
         return;
       }
@@ -195,7 +197,7 @@ export default function AddBankScreen({ navigation }) {
       console.log("Resolve failed:", e?.response?.data || e?.message || e);
       Alert.alert(
         "Not verified",
-        "Unable to verify account details right now. Try again."
+        "Unable to verify account details right now. Try again.",
       );
     } finally {
       setResolving(false);
@@ -218,14 +220,14 @@ export default function AddBankScreen({ navigation }) {
     if (isDuplicate) {
       return Alert.alert(
         "Already linked",
-        "This bank account is already linked."
+        "This bank account is already linked.",
       );
     }
 
     if (!accountName) {
       return Alert.alert(
         "Not verified",
-        "Please verify the account name first."
+        "Please verify the account name first.",
       );
     }
 
@@ -242,7 +244,7 @@ export default function AddBankScreen({ navigation }) {
       if (result?.duplicate) {
         return Alert.alert(
           "Already linked",
-          result?.message || "This bank account is already linked."
+          result?.message || "This bank account is already linked.",
         );
       }
 
@@ -393,8 +395,8 @@ export default function AddBankScreen({ navigation }) {
               {loadingLinkedBanks
                 ? "Checking…"
                 : submitting
-                ? "Adding…"
-                : "Add Cash-out Bank"}
+                  ? "Adding…"
+                  : "Add Cash-out Bank"}
             </Text>
           </Pressable>
         </View>

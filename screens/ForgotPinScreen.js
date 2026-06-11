@@ -73,10 +73,8 @@ export default function ForgotPinScreen({ navigation, route }) {
             style={styles.backBtn}
             activeOpacity={0.85}
             disabled={busy}
-          >
-            <Ionicons name="arrow-back" size={22} color="#111827" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Forgot PIN</Text>
+          ></TouchableOpacity>
+
           <View style={{ width: 42 }} />
         </View>
 
@@ -142,13 +140,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-  },
-  headerTitle: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: 15.5,
-    fontWeight: "900",
-    color: "#111827",
   },
 
   title: { fontSize: 26, fontWeight: "900", color: "#111827" },

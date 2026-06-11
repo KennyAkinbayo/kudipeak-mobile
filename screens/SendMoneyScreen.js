@@ -1,70 +1,176 @@
-import React, { useState } from "react";
+import { useFocusEffect } from "@react-navigation/native";
+import * as Haptics from "expo-haptics";
+import { useCallback, useState } from "react";
 import {
-  View,
+  ActivityIndicator,
+  BackHandler,
+  DeviceEventEmitter,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  Modal,
+  View,
 } from "react-native";
+import { getPinStatus, verifyPin } from "../services/security";
 import { sendMoney } from "../services/transfers";
-import { verifyPin } from "../services/security";
+import { getWalletBalance } from "../services/wallet";
 
 export default function SendMoneyScreen({ navigation }) {
-  // Form state
-  const [to, setTo] = useState(""); // email / phone / $cashtag
-  const [amount, setAmount] = useState(""); // string input
-  const [pin, setPin] = useState(""); // 4–6 digits
+  // =========================
+  // Form State
+  // =========================
+  const [to, setTo] = useState("");
+  const [amount, setAmount] = useState("");
+  const [pin, setPin] = useState("");
+  const [showPinPad, setShowPinPad] = useState(false);
   const [note, setNote] = useState("");
 
-  // succes state from Modal
+  // =========================
+  // Wallet Balance
+  // =========================
+  const [balance, setBalance] = useState(0);
+  const [balLoading, setBalLoading] = useState(false);
+
+  // =========================
+  // UI State
+  // =========================
+  const [err, setErr] = useState("");
+  const [verifying, setVerifying] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+
+  // =========================
+  // Success Modal
+  // =========================
   const [showSuccess, setShowSuccess] = useState(false);
   const [successReceipt, setSuccessReceipt] = useState({
     recipient: "",
     amount: 0,
   });
 
-  // UI state
-  const [err, setErr] = useState("");
-  const [verifying, setVerifying] = useState(false); // while verifying PIN before modal
-  const [showConfirm, setShowConfirm] = useState(false);
-  const [confirming, setConfirming] = useState(false); // while sending after confirm
-
-  // Local validators
-  const pinValid = /^\d{4,6}$/.test(pin);
+  // =========================
+  // Derived Values
+  // =========================
+  const pinValid = /^\d{4}$/.test(pin);
   const amountNumber = Number(amount);
-  const formValid =
-    !!to && !Number.isNaN(amountNumber) && amountNumber > 0 && pinValid;
 
-  /**
-   * STEP 1: Pre-verify the PIN with backend BEFORE opening the modal.
-   * If incorrect → show error and DO NOT open modal.
-   */
-  const openConfirm = async () => {
+  const exceedsBalance =
+    !Number.isNaN(amountNumber) && amountNumber > 0 && amountNumber > balance;
+
+  const formValid =
+    !!to && !Number.isNaN(amountNumber) && amountNumber > 0 && !exceedsBalance;
+
+  // ==================================================
+  // 🔒 SCREEN-LEVEL PIN ENFORCEMENT (AUTO REDIRECT)
+  // ==================================================
+  useFocusEffect(
+    useCallback(() => {
+      let mounted = true;
+
+      (async () => {
+        try {
+          const hasPin = await getPinStatus();
+          if (!mounted) return;
+
+          if (!hasPin) {
+            navigation.navigate("PinManagement", {
+              mode: "setup",
+              next: "SendMoney",
+            });
+          }
+        } catch {
+          navigation.navigate("PinManagement", {
+            mode: "setup",
+            next: "SendMoney",
+          });
+        }
+      })();
+
+      return () => {
+        mounted = false;
+      };
+    }, [navigation]),
+  );
+
+  // ==================================================
+  // Load Wallet Balance On Focus
+  // ==================================================
+  useFocusEffect(
+    useCallback(() => {
+      let mounted = true;
+
+      (async () => {
+        try {
+          setBalLoading(true);
+          const res = await getWalletBalance();
+          if (mounted) setBalance(Number(res?.balance || 0));
+        } catch {
+          // silent
+        } finally {
+          if (mounted) setBalLoading(false);
+        }
+      })();
+
+      return () => {
+        mounted = false;
+      };
+    }, []),
+  );
+  // during sending Money, you cannot go back until the request is completed!
+  useFocusEffect(
+    useCallback(() => {
+      const onBackPress = () => {
+        if (verifying || confirming) return true;
+        return false;
+      };
+
+      const sub = BackHandler.addEventListener(
+        "hardwareBackPress",
+        onBackPress,
+      );
+
+      return () => sub.remove();
+    }, [verifying, confirming]),
+  );
+
+  // ==================================================
+  // Open Confirm Modal
+  // ==================================================
+
+  const openConfirm = async (enteredPin) => {
     setErr("");
 
-    // Basic client validation first
+    const finalPin = enteredPin || pin; // 👈 ADD HERE
     if (!to || Number.isNaN(amountNumber) || amountNumber <= 0) {
       setErr("Enter a valid recipient and an amount greater than 0.");
       return;
     }
-    if (!pinValid) {
-      setErr("PIN must be 4–6 digits.");
+
+    if (exceedsBalance) {
+      setErr(
+        `Insufficient balance. Available: ₦${balance.toLocaleString("en-NG")}`,
+      );
+      return;
+    }
+
+    if (finalPin.length !== 4) {
+      setErr("Enter your 4-digit PIN.");
       return;
     }
 
     try {
       setVerifying(true);
-      const ok = await verifyPin(pin); // calls POST /api/user/pin/verify under the hood
+      const ok = await verifyPin(finalPin);
+
       if (!ok) {
         setErr("Incorrect PIN. Please try again.");
-        return; // ❌ do not open modal
+        return;
       }
-      setShowConfirm(true); // ✅ open only when server verified PIN
+
+      setShowConfirm(true);
     } catch (e) {
       const raw = e?.message || e?.error || e?.msg || e;
       setErr(String(raw || "Unable to verify PIN."));
@@ -73,56 +179,61 @@ export default function SendMoneyScreen({ navigation }) {
     }
   };
 
-  /**
-   * STEP 2: After confirm, actually perform the transfer.
-   * On success → clear fields and navigate to Money tab (auto-refresh balance there).
-   */
+  // ==================================================
+  // Confirm Send
+  // ==================================================
   const confirmSend = async () => {
     setErr("");
+
     try {
       setConfirming(true);
-      await sendMoney({ to, amount: amountNumber, note, pin });
 
-      // Capture what we just sent (BEFORE reset)
+      await sendMoney({
+        to,
+        amount: amountNumber,
+        note,
+        pin,
+      });
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
       setSuccessReceipt({
         recipient: to?.trim() || "",
         amount: amountNumber || 0,
       });
 
-      // Success → close modal, clear fields
       setShowConfirm(false);
       setShowSuccess(true);
+      setTimeout(() => {
+        DeviceEventEmitter.emit("tx:updated");
+      }, 300);
+
       setTo("");
       setAmount("");
       setPin("");
       setNote("");
 
-      // ✅ ADDED: trigger both tabs to refresh, then land on Money
       navigation.getParent()?.navigate("Money", { refresh: Date.now() });
       navigation.getParent()?.navigate("Activity", { refresh: Date.now() });
+
       setTimeout(() => {
         navigation.getParent()?.navigate("Money");
       }, 50);
-
-      setShowSuccess(true);
-
-      // Alert.alert("Success", "Transfer submitted successfully! YO!");  Alert is commented out.
     } catch (e) {
       const raw =
         e?.message || e?.error || e?.msg || (typeof e === "string" ? e : "");
-      // Friendly mapping
+
       const text = /insufficient/i.test(raw)
         ? "Insufficient balance."
         : /recipient|user.*not.*found|not\s*found/i.test(raw)
-        ? "Recipient not found."
-        : /pin/i.test(raw) && /required/i.test(raw)
-        ? pin
-          ? "Incorrect PIN. Please try again."
-          : "PIN is required."
-        : raw || "Transfer failed. Please try again.";
+          ? "Recipient not found."
+          : /pin/i.test(raw) && /required/i.test(raw)
+            ? pin
+              ? "Incorrect PIN. Please try again."
+              : "PIN is required."
+            : raw || "Transfer failed. Please try again.";
+
       setErr(text);
 
-      // If it’s any PIN error, close modal so user can re-enter on the form
       if (/pin/i.test(text)) setShowConfirm(false);
     } finally {
       setConfirming(false);
@@ -131,6 +242,9 @@ export default function SendMoneyScreen({ navigation }) {
 
   const sendDisabled = verifying || confirming || !formValid;
 
+  // ==================================================
+  // UI
+  // ==================================================
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
@@ -159,6 +273,12 @@ export default function SendMoneyScreen({ navigation }) {
           keyboardType="numeric"
         />
 
+        {exceedsBalance && (
+          <Text style={styles.error}>
+            Insufficient balance. Available: ₦{balance.toLocaleString("en-NG")}
+          </Text>
+        )}
+        {/*
         <Text style={styles.label}>PIN</Text>
         <TextInput
           placeholder="Enter 4–6 digit PIN"
@@ -168,8 +288,9 @@ export default function SendMoneyScreen({ navigation }) {
           onChangeText={setPin}
           keyboardType="number-pad"
           secureTextEntry
-          maxLength={6}
+          maxLength={4}
         />
+        */}
 
         <Text style={styles.label}>Note (optional)</Text>
         <TextInput
@@ -185,8 +306,11 @@ export default function SendMoneyScreen({ navigation }) {
 
         <TouchableOpacity
           style={[styles.btn, sendDisabled && { opacity: 0.6 }]}
-          onPress={openConfirm}
-          activeOpacity={0.85}
+          //onPress={openConfirm}
+          onPress={() => {
+            setPin(""); // 👈 reset PIN
+            setShowPinPad(true);
+          }}
           disabled={sendDisabled}
         >
           {verifying || confirming ? (
@@ -196,7 +320,7 @@ export default function SendMoneyScreen({ navigation }) {
           )}
         </TouchableOpacity>
 
-        {/* ===== Confirm Modal ===== */}
+        {/* ================= CONFIRM MODAL ================= */}
         <Modal
           visible={showConfirm}
           transparent
@@ -241,7 +365,6 @@ export default function SendMoneyScreen({ navigation }) {
                 <TouchableOpacity
                   style={[styles.modalBtn, styles.modalCancel]}
                   onPress={() => setShowConfirm(false)}
-                  activeOpacity={0.8}
                 >
                   <Text style={styles.modalCancelText}>Cancel</Text>
                 </TouchableOpacity>
@@ -249,7 +372,6 @@ export default function SendMoneyScreen({ navigation }) {
                 <TouchableOpacity
                   style={[styles.modalBtn, styles.modalConfirm]}
                   onPress={confirmSend}
-                  activeOpacity={0.85}
                 >
                   {confirming ? (
                     <ActivityIndicator color="#000" />
@@ -262,7 +384,7 @@ export default function SendMoneyScreen({ navigation }) {
           </View>
         </Modal>
 
-        {/* ===== Success Modal ===== */}
+        {/* ================= SUCCESS MODAL ================= */}
         <Modal
           visible={showSuccess}
           transparent
@@ -297,54 +419,163 @@ export default function SendMoneyScreen({ navigation }) {
                   styles.modalConfirm,
                   { marginTop: 16, alignSelf: "flex-end" },
                 ]}
-                onPress={() => {
-                  setShowSuccess(false);
-
-                  navigation
-                    .getParent()
-                    ?.navigate("Money", { refresh: Date.now() });
-                  navigation
-                    .getParent()
-                    ?.navigate("Activity", { refresh: Date.now() });
-
-                  setTimeout(() => {
-                    navigation.getParent()?.navigate("Money");
-                  }, 50);
-                }}
+                onPress={() => setShowSuccess(false)}
               >
                 <Text style={styles.modalConfirmText}>OK</Text>
               </TouchableOpacity>
             </View>
           </View>
         </Modal>
-        {/* ======================== */}
+        {/* ================= PIN MODAL ===================== */}
+
+        <Modal visible={showPinPad} animationType="slide">
+          <View style={{ flex: 1, backgroundColor: "#fff" }}>
+            {/* HEADER */}
+
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: 16,
+              }}
+            >
+              {/* X button */}
+              <TouchableOpacity
+                onPress={() => {
+                  setShowPinPad(false);
+                  setPin("");
+                }}
+              >
+                <Text style={{ fontSize: 20 }}>✕</Text>
+              </TouchableOpacity>
+
+              {/* Title */}
+              <Text style={{ fontSize: 16, fontWeight: "600" }}>
+                Confirm your Cash PIN
+              </Text>
+
+              {/* Spacer */}
+              <View style={{ width: 24 }} />
+            </View>
+
+            {/* PIN DOTS */}
+            <View style={{ alignItems: "center", marginBottom: 20 }}>
+              <View style={{ flexDirection: "row" }}>
+                {[0, 1, 2, 3].map((i) => (
+                  <View
+                    key={i}
+                    style={{
+                      width: 14,
+                      height: 14,
+                      borderRadius: 7,
+                      marginHorizontal: 6,
+                      backgroundColor: i < pin.length ? "#00C853" : "#ccc",
+                    }}
+                  />
+                ))}
+              </View>
+            </View>
+
+            {/* KEYPAD */}
+            <View
+              style={{
+                flex: 1,
+                justifyContent: "center",
+                alignItems: "center",
+              }}
+            >
+              {[
+                ["1", "2", "3"],
+                ["4", "5", "6"],
+                ["7", "8", "9"],
+                ["", "0", "⌫"],
+              ].map((row, i) => (
+                <View
+                  key={i}
+                  style={{ flexDirection: "row", marginVertical: 10 }}
+                >
+                  {row.map((key) => (
+                    <TouchableOpacity
+                      key={key}
+                      style={{ width: 80, alignItems: "center" }}
+                      onPress={() => {
+                        if (key === "⌫") {
+                          setPin(pin.slice(0, -1));
+                        } else if (key && pin.length < 4) {
+                          setPin((prev) => {
+                            const newPin = prev + key;
+
+                            if (newPin.length === 4) {
+                              setTimeout(() => {
+                                openConfirm(newPin);
+                                setShowPinPad(false);
+                              }, 150);
+                            }
+
+                            return newPin;
+                          });
+                        }
+                      }}
+                    >
+                      <Text style={{ fontSize: 24 }}>{key}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              ))}
+            </View>
+
+            {/* CONTINUE BUTTON */}
+            <View style={{ padding: 20 }}>
+              <TouchableOpacity
+                style={{
+                  backgroundColor: "#00C853",
+                  padding: 15,
+                  borderRadius: 30,
+                  alignItems: "center",
+                  opacity: pin.length === 4 ? 1 : 0.5,
+                }}
+                disabled={pin.length !== 4}
+                onPress={() => {
+                  setShowPinPad(false);
+                  openConfirm();
+                }}
+              >
+                <Text style={{ color: "#fff", fontWeight: "600" }}>
+                  Continue
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
       </View>
     </KeyboardAvoidingView>
   );
 }
 
+// ==================================================
+// Styles
+// ==================================================
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0B0B0C", padding: 20 },
+  container: { flex: 1, backgroundColor: "#FFFFFF", padding: 20 },
   title: {
     fontSize: 20,
     fontWeight: "800",
-    color: "#FFFFFF",
+    color: "#111827",
     marginBottom: 16,
   },
-
-  label: { color: "#B8BFC6", fontSize: 12, marginBottom: 6 },
+  label: { color: "#6B7280", fontSize: 12, marginBottom: 6 },
   input: {
-    backgroundColor: "#1A1B1E",
-    color: "#FFFFFF",
+    backgroundColor: "#FFFFFF",
+    color: "#11827",
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 16,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: "#26282C",
+    borderColor: "#E5E7EB",
   },
-
   btn: {
     backgroundColor: "#00FF7F",
     paddingVertical: 14,
@@ -353,15 +584,12 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   btnText: { color: "#000", fontWeight: "800", fontSize: 16 },
-
   error: {
     color: "#FF4C4C",
     textAlign: "center",
     marginTop: 6,
     marginBottom: 6,
   },
-
-  // Modal
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.6)",
@@ -371,11 +599,11 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     width: "100%",
-    backgroundColor: "#121315",
+    backgroundColor: "#FFFFFF",
     borderRadius: 16,
     padding: 18,
     borderWidth: 1,
-    borderColor: "#26282C",
+    borderColor: "#E5E7EB",
   },
   modalTitle: {
     color: "#FFFFFF",
@@ -392,13 +620,12 @@ const styles = StyleSheet.create({
   },
   rowLabel: { color: "#9AA0A6", fontSize: 13 },
   rowValue: {
-    color: "#FFFFFF",
+    color: "#111827",
     fontSize: 14,
     fontWeight: "700",
     maxWidth: "65%",
     textAlign: "right",
   },
-
   modalButtons: {
     flexDirection: "row",
     justifyContent: "flex-end",
@@ -406,7 +633,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   modalBtn: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 10 },
-  modalCancel: { backgroundColor: "#1C1D20" },
+  modalCancel: { backgroundColor: "#F3F4F6" },
   modalConfirm: { backgroundColor: "#00FF7F" },
   modalCancelText: { color: "#E6E6E6", fontWeight: "700" },
   modalConfirmText: { color: "#000", fontWeight: "800" },

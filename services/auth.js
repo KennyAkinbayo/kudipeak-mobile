@@ -1,6 +1,6 @@
 // tappay/services/auth.js
 import { api, setTokenGetter } from "./api";
-import { setItem, getItem, deleteItem } from "./storage";
+import { deleteItem, getItem, setItem } from "./storage";
 
 // ✅ one single token key used everywhere
 const TOKEN_KEY = "tappay_token";
@@ -44,5 +44,14 @@ export async function registerApi({ email, password, firstName, lastName }) {
 // ✅ THIS IS WHAT YOUR APP IS MISSING (Activity/Profile/Balance depend on it)
 export async function meApi() {
   const res = await api.get("/api/user/me");
+  return res.data;
+}
+
+export async function verifyEmailApi({ email, code }) {
+  const res = await api.post("/api/auth/verify-email", {
+    email,
+    code,
+  });
+
   return res.data;
 }

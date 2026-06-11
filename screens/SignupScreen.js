@@ -94,7 +94,7 @@ export default function SignupScreen({ navigation }) {
         email: cleaned.e,
         password,
       });
-
+      /*
       Alert.alert(
         "Signup Complete",
         "Account created. Please log in to continue and set your Cash PIN.",
@@ -104,7 +104,10 @@ export default function SignupScreen({ navigation }) {
             onPress: () => navigation.replace("Login"),
           },
         ],
-      );
+      ); */
+      navigation.replace("EmailVerification", {
+        email: cleaned.e,
+      });
     } catch (e) {
       console.log("Registration error:", e);
       const msg =
