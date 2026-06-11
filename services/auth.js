@@ -55,3 +55,9 @@ export async function verifyEmailApi({ email, code }) {
 
   return res.data;
 }
+
+export async function resendVerificationApi(email) {
+  const res = await api.post("/api/auth/resend-verification", { email });
+
+  return res.data;
+}

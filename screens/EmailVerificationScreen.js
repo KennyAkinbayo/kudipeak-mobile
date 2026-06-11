@@ -14,13 +14,14 @@ import {
   View,
 } from "react-native";
 
-import { verifyEmailApi } from "../services/auth";
+import { resendVerificationApi, verifyEmailApi } from "../services/auth";
 
 export default function EmailVerificationScreen({ route, navigation }) {
   const email = route?.params?.email || "";
 
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
 
   const cleanCode = useMemo(() => {
     return String(code || "")
@@ -73,6 +74,25 @@ export default function EmailVerificationScreen({ route, navigation }) {
     }
   }
 
+  async function handleResend() {
+    try {
+      setResending(true);
+
+      const res = await resendVerificationApi(email);
+
+      Alert.alert(
+        "Verification Code Sent",
+        res?.message || "A new verification code has been sent.",
+      );
+    } catch (e) {
+      Alert.alert(
+        "Unable to Send Code",
+        e?.response?.data?.error || "Please try again.",
+      );
+    } finally {
+      setResending(false);
+    }
+  }
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -135,6 +155,22 @@ export default function EmailVerificationScreen({ route, navigation }) {
             ) : (
               <Text style={styles.buttonText}>Verify Email</Text>
             )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={handleResend}
+            disabled={resending}
+            style={{ marginTop: 12 }}
+          >
+            <Text
+              style={{
+                textAlign: "center",
+                color: "#00C853",
+                fontWeight: "700",
+              }}
+            >
+              {resending ? "Sending..." : "Resend Code"}
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
