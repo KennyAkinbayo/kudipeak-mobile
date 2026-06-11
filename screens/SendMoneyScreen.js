@@ -144,6 +144,7 @@ export default function SendMoneyScreen({ navigation }) {
     setErr("");
 
     const finalPin = enteredPin || pin; // 👈 ADD HERE
+
     if (!to || Number.isNaN(amountNumber) || amountNumber <= 0) {
       setErr("Enter a valid recipient and an amount greater than 0.");
       return;
@@ -234,7 +235,13 @@ export default function SendMoneyScreen({ navigation }) {
 
       setErr(text);
 
-      if (/pin/i.test(text)) setShowConfirm(false);
+      if (
+        /pin/i.test(text) ||
+        /recipient/i.test(text) ||
+        /yourself/i.test(text)
+      ) {
+        setShowConfirm(false);
+      }
     } finally {
       setConfirming(false);
     }
@@ -606,7 +613,7 @@ const styles = StyleSheet.create({
     borderColor: "#E5E7EB",
   },
   modalTitle: {
-    color: "#FFFFFF",
+    color: "#111827",
     fontSize: 18,
     fontWeight: "800",
     marginBottom: 12,
