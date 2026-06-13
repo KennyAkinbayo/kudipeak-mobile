@@ -195,10 +195,23 @@ export default function AddBankScreen({ navigation }) {
       setAccountName(name);
     } catch (e) {
       console.log("Resolve failed:", e?.response?.data || e?.message || e);
-      Alert.alert(
-        "Not verified",
-        "Unable to verify account details right now. Try again.",
-      );
+
+      const msg = e?.response?.data?.message || e?.response?.data?.error || "";
+
+      if (
+        msg.toLowerCase().includes("limit") ||
+        msg.toLowerCase().includes("paystack")
+      ) {
+        Alert.alert(
+          "Verification unavailable",
+          "Bank verification is temporarily unavailable. Please try again later.",
+        );
+      } else {
+        Alert.alert(
+          "Not verified",
+          "Unable to verify account details. Please check the account number and bank.",
+        );
+      }
     } finally {
       setResolving(false);
     }
