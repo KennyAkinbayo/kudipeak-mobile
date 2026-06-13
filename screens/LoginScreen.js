@@ -142,6 +142,25 @@ export default function LoginScreen({ navigation }) {
 
         {!!error && (
           <View style={styles.errorBanner}>
+            {error.includes("verify your email") && (
+              <TouchableOpacity
+                onPress={() =>
+                  navigation.navigate("EmailVerification", {
+                    email: email.trim(),
+                  })
+                }
+                style={{ marginTop: 10 }}
+              >
+                <Text
+                  style={{
+                    color: "#16A34A",
+                    fontWeight: "800",
+                  }}
+                >
+                  Verify Email / Resend Code
+                </Text>
+              </TouchableOpacity>
+            )}
             <Ionicons name="alert-circle-outline" size={18} color="#B91C1C" />
             <Text style={styles.errorText}>{error}</Text>
           </View>
