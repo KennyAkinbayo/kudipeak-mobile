@@ -18,6 +18,7 @@ import ChangePasswordScreen from "../screens/ChangePasswordScreen";
 import ContactSupportScreen from "../screens/ContactSupportScreen";
 import DocumentsScreen from "../screens/DocumentsScreen";
 import FaqScreen from "../screens/FaqScreen";
+import ForgotPasswordScreen from "../screens/ForgotPasswordScreen";
 import ForgotPinScreen from "../screens/ForgotPinScreen";
 import HelpSupportScreen from "../screens/HelpSupportScreen";
 import HelpTopicScreen from "../screens/HelpTopicScreen";
@@ -28,6 +29,7 @@ import PinManagementScreen from "../screens/PinManagementScreen";
 import PrivacyPolicyScreen from "../screens/PrivacyPolicyScreen";
 import ProfileDetailsScreen from "../screens/ProfileDetailsScreen";
 import ReportProblemScreen from "../screens/ReportProblemScreen";
+import ResetPasswordScreen from "../screens/ResetPasswordScreen";
 import ResetPinScreen from "../screens/ResetPinScreen";
 import SecurityScreen from "../screens/SecurityScreen";
 import SendMoneyScreen from "../screens/SendMoneyScreen";
@@ -229,6 +231,18 @@ export default function RootNavigator() {
         name="ResetPin"
         component={ResetPinScreen}
         options={{ headerShown: true, title: "Reset PIN" }}
+      />
+
+      <Stack.Screen
+        name="ForgotPassword"
+        component={ForgotPasswordScreen}
+        options={{ headerShown: true, title: "Forgot Password" }}
+      />
+
+      <Stack.Screen
+        name="ResetPassword"
+        component={ResetPasswordScreen}
+        options={{ headerShown: true, title: "Reset Password" }}
       />
     </Stack.Navigator>
   );

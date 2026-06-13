@@ -79,7 +79,7 @@ export default function ForgotPasswordScreen({ navigation }) {
 
       <View style={styles.header}>
         <TouchableOpacity
-          onPress={() => navigation.navigate("Login")}
+          onPress={() => navigation.goBack()}
           style={styles.backBtn}
           activeOpacity={0.85}
         >

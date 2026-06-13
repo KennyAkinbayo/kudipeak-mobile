@@ -3,8 +3,6 @@ import LoginScreen from "../screens/LoginScreen";
 import SignupScreen from "../screens/SignupScreen";
 // ✅ NEW
 import EmailVerificationScreen from "../screens/EmailVerificationScreen";
-import ForgotPasswordScreen from "../screens/ForgotPasswordScreen";
-import ResetPasswordScreen from "../screens/ResetPasswordScreen";
 
 const Stack = createNativeStackNavigator();
 
@@ -22,10 +20,6 @@ export default function AuthStack() {
         name="EmailVerification"
         component={EmailVerificationScreen}
       />
-
-      {/* ✅ NEW */}
-      <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
-      <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
     </Stack.Navigator>
   );
 }

@@ -75,7 +75,7 @@ function PasswordField({
   );
 }
 
-export default function ChangePasswordScreen() {
+export default function ChangePasswordScreen({ navigation }) {
   // data (kept from your original file; not required for password but harmless)
   const [hasPin, setHasPin] = useState(false);
   const [requirePin, setRequirePin] = useState(false);
@@ -254,6 +254,21 @@ export default function ChangePasswordScreen() {
                 show={showCurrent}
                 onToggleShow={() => setShowCurrent((s) => !s)}
               />
+              <TouchableOpacity
+                onPress={() => navigation.navigate("ForgotPassword")}
+                activeOpacity={0.85}
+                style={{ alignSelf: "flex-end", marginTop: 8 }}
+              >
+                <Text
+                  style={{
+                    color: "#16A34A",
+                    fontWeight: "700",
+                    textDecorationLine: "underline",
+                  }}
+                >
+                  Forgot Password?
+                </Text>
+              </TouchableOpacity>
 
               <PasswordField
                 label="New password"
