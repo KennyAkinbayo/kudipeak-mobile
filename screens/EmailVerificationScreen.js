@@ -23,6 +23,8 @@ export default function EmailVerificationScreen({ route, navigation }) {
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
 
+  const fromLogin = route?.params?.fromLogin || false;
+
   const cleanCode = useMemo(() => {
     return String(code || "")
       .replace(/\D/g, "")
@@ -108,7 +110,13 @@ export default function EmailVerificationScreen({ route, navigation }) {
       >
         <View style={styles.topRow}>
           <TouchableOpacity
-            onPress={() => navigation.replace("Signup")}
+            onPress={() => {
+              if (fromLogin) {
+                navigation.replace("Login");
+              } else {
+                navigation.replace("Signup");
+              }
+            }}
             activeOpacity={0.85}
             style={styles.backBtn}
             disabled={loading}

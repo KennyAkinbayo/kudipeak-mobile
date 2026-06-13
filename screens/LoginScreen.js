@@ -150,6 +150,7 @@ export default function LoginScreen({ navigation }) {
                 onPress={() =>
                   navigation.navigate("EmailVerification", {
                     email: email.trim(),
+                    fromLogin: true,
                   })
                 }
                 style={{
