@@ -18,6 +18,8 @@ import { getPinStatus, verifyPin } from "../services/security";
 import { sendMoney } from "../services/transfers";
 import { getWalletBalance } from "../services/wallet";
 
+import { meApi } from "../services/auth";
+
 export default function SendMoneyScreen({ navigation }) {
   // =========================
   // Form State
@@ -27,6 +29,12 @@ export default function SendMoneyScreen({ navigation }) {
   const [pin, setPin] = useState("");
   const [showPinPad, setShowPinPad] = useState(false);
   const [note, setNote] = useState("");
+
+  // =========================
+  // Get email
+  // =========================
+
+  const [myEmail, setMyEmail] = useState("");
 
   // =========================
   // Wallet Balance
@@ -106,7 +114,15 @@ export default function SendMoneyScreen({ navigation }) {
         try {
           setBalLoading(true);
           const res = await getWalletBalance();
-          if (mounted) setBalance(Number(res?.balance || 0));
+          const [walletRes, me] = await Promise.all([
+            getWalletBalance(),
+            meApi(),
+          ]);
+
+          if (mounted) {
+            setBalance(Number(walletRes?.balance || 0));
+            setMyEmail((me?.email || "").trim().toLowerCase());
+          }
         } catch {
           // silent
         } finally {
@@ -315,7 +331,16 @@ export default function SendMoneyScreen({ navigation }) {
           style={[styles.btn, sendDisabled && { opacity: 0.6 }]}
           //onPress={openConfirm}
           onPress={() => {
-            setPin(""); // 👈 reset PIN
+            setErr("");
+
+            const recipient = to.trim().toLowerCase();
+
+            if (myEmail && recipient === myEmail) {
+              setErr("You cannot send money to yourself.");
+              return;
+            }
+
+            setPin("");
             setShowPinPad(true);
           }}
           disabled={sendDisabled}
