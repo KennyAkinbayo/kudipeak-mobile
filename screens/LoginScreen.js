@@ -171,7 +171,7 @@ export default function LoginScreen({ navigation }) {
             )}
           </>
         )}
-        )
+
         <View style={styles.card}>
           <Text style={styles.label}>Email</Text>
           <View style={styles.inputWrap}>
