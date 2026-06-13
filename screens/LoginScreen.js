@@ -134,38 +134,44 @@ export default function LoginScreen({ navigation }) {
             <Ionicons name="arrow-back" size={26} color="#111827" />
           </TouchableOpacity>
         </View>
-
         {/* Title only (no subtitle, no avatar) */}
         <View style={styles.headerBlock}>
           <Text style={styles.title}>Sign in</Text>
         </View>
-
         {!!error && (
-          <View style={styles.errorBanner}>
-            {error.includes("verify your email") && (
+          <>
+            <View style={styles.errorBanner}>
+              <Ionicons name="alert-circle-outline" size={18} color="#B91C1C" />
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+
+            {error?.includes("verify your email") && (
               <TouchableOpacity
                 onPress={() =>
                   navigation.navigate("EmailVerification", {
                     email: email.trim(),
                   })
                 }
-                style={{ marginTop: 10 }}
+                style={{
+                  marginTop: 10,
+                  marginBottom: 10,
+                }}
               >
                 <Text
                   style={{
+                    textAlign: "center",
                     color: "#16A34A",
-                    fontWeight: "800",
+                    fontWeight: "700",
+                    textDecorationLine: "underline",
                   }}
                 >
-                  Verify Email / Resend Code
+                  Verify Email
                 </Text>
               </TouchableOpacity>
             )}
-            <Ionicons name="alert-circle-outline" size={18} color="#B91C1C" />
-            <Text style={styles.errorText}>{error}</Text>
-          </View>
+          </>
         )}
-
+        )
         <View style={styles.card}>
           <Text style={styles.label}>Email</Text>
           <View style={styles.inputWrap}>
@@ -266,7 +272,6 @@ export default function LoginScreen({ navigation }) {
             </TouchableOpacity>
           </View>
         </View>
-
         <Text style={styles.footer}>
           kudiPeak will never ask you to share your password.
         </Text>
