@@ -3,20 +3,20 @@
 // ✅ Theme-aware (light/dark + accent) via ../theme/themeContext
 // ✅ Backend/API logic untouched
 
-import React, { useCallback, useMemo, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
+import { useCallback, useMemo, useState } from "react";
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
+  ActivityIndicator,
+  Platform,
   Pressable,
   RefreshControl,
-  ActivityIndicator,
+  ScrollView,
   StatusBar,
-  Platform,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";
-import { Ionicons } from "@expo/vector-icons";
 import { api } from "../services/api";
 import { useTheme } from "../theme/themeContext";
 
@@ -69,7 +69,7 @@ export default function MoneyScreen({ navigation }) {
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load])
+    }, [load]),
   );
 
   const onRefresh = useCallback(async () => {
@@ -156,7 +156,12 @@ export default function MoneyScreen({ navigation }) {
               <ActivityIndicator color={c.text} />
             </View>
           ) : (
-            <Text style={[styles.amount, { color: c.text }]}>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.55}
+              style={[styles.amount, { color: c.text }]}
+            >
               {displayBalance}
             </Text>
           )}
@@ -408,7 +413,7 @@ const styles = StyleSheet.create({
 
   amount: {
     marginTop: 6,
-    fontSize: 52,
+    fontSize: 44,
     fontWeight: "900",
     letterSpacing: -1,
   },

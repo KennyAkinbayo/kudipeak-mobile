@@ -1,24 +1,32 @@
 // screens/RequestMoneyScreen.js
-import React, { useState } from "react";
+import { useNavigation } from "@react-navigation/native";
+import { useEffect, useState } from "react";
 import {
-  View,
-  Text,
-  TextInput,
-  StyleSheet,
-  TouchableOpacity,
+  ActivityIndicator,
+  Alert,
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  ActivityIndicator,
-  Alert,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
 import { createRequest } from "../services/requests";
+
+import { getRecentRecipients, searchRecipients } from "../services/user";
 
 export default function RequestMoneyScreen() {
   const navigation = useNavigation();
   const [to, setTo] = useState("");
+
+  const [recentRecipients, setRecentRecipients] = useState([]);
+  const [searchResults, setSearchResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
@@ -61,6 +69,42 @@ export default function RequestMoneyScreen() {
     }
   };
 
+  useEffect(() => {
+    (async () => {
+      try {
+        const recent = await getRecentRecipients();
+        setRecentRecipients(recent || []);
+      } catch (e) {
+        console.log(e);
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    const q = to.trim();
+
+    if (q.length < 2) {
+      setSearchResults([]);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      try {
+        setSearching(true);
+
+        const results = await searchRecipients(q);
+
+        setSearchResults(results);
+      } catch (e) {
+        console.log(e);
+      } finally {
+        setSearching(false);
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [to]);
+
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <KeyboardAvoidingView
@@ -87,7 +131,108 @@ export default function RequestMoneyScreen() {
               autoCapitalize="none"
               autoCorrect={false}
             />
+            {/* Search Results */}
+            {searchResults.length > 0 && (
+              <View style={{ marginTop: 12 }}>
+                <Text style={styles.label}>Search Results</Text>
+
+                {searchResults.map((r) => (
+                  <TouchableOpacity
+                    key={r.id}
+                    onPress={() => {
+                      setTo(r.handle ? `@${r.handle}` : r.email);
+                      setSearchResults([]);
+                    }}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      paddingVertical: 10,
+                    }}
+                  >
+                    {r.photoUrl ? (
+                      <Image
+                        source={{ uri: r.photoUrl }}
+                        style={{
+                          width: 40,
+                          height: 40,
+                          borderRadius: 20,
+                          marginRight: 12,
+                        }}
+                      />
+                    ) : null}
+
+                    <View>
+                      <Text>{r.name || r.email}</Text>
+                      <Text style={{ color: "#6B7280" }}>
+                        {r.handle ? `@${r.handle}` : r.email}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
           </View>
+          {to.trim().length < 2 && recentRecipients.length > 0 && (
+            <View style={{ marginBottom: 16 }}>
+              <Text style={styles.label}>Recent Recipients</Text>
+
+              {recentRecipients.slice(0, 5).map((r) => {
+                const displayName = r.name || r.handle || r.email;
+
+                const subtitle = r.handle ? `@${r.handle}` : r.email;
+
+                return (
+                  <TouchableOpacity
+                    key={r.email}
+                    onPress={() => setTo(r.handle ? `@${r.handle}` : r.email)}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      paddingVertical: 10,
+                    }}
+                  >
+                    {r.photoUrl ? (
+                      <Image
+                        source={{ uri: r.photoUrl }}
+                        style={{
+                          width: 40,
+                          height: 40,
+                          borderRadius: 20,
+                          marginRight: 12,
+                        }}
+                      />
+                    ) : (
+                      <View
+                        style={{
+                          width: 40,
+                          height: 40,
+                          borderRadius: 20,
+                          backgroundColor: "#00C244",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          marginRight: 12,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            color: "#fff",
+                            fontWeight: "700",
+                          }}
+                        >
+                          {displayName.charAt(0).toUpperCase()}
+                        </Text>
+                      </View>
+                    )}
+
+                    <View>
+                      <Text>{displayName}</Text>
+                      <Text style={{ color: "#6B7280" }}>{subtitle}</Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
 
           <View style={styles.field}>
             <Text style={styles.label}>Amount (₦)</Text>

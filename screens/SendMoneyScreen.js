@@ -1,10 +1,11 @@
 import { useFocusEffect } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   BackHandler,
   DeviceEventEmitter,
+  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -14,11 +15,13 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+
 import { getPinStatus, verifyPin } from "../services/security";
 import { sendMoney } from "../services/transfers";
 import { getWalletBalance } from "../services/wallet";
 
 import { meApi } from "../services/auth";
+import { getRecentRecipients, searchRecipients } from "../services/user";
 
 export default function SendMoneyScreen({ navigation }) {
   // =========================
@@ -31,11 +34,17 @@ export default function SendMoneyScreen({ navigation }) {
   const [note, setNote] = useState("");
 
   // =========================
+  // search recipients, results area
+  // =========================
+  const [searchResults, setSearchResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+
+  // =========================
   // Get email
   // =========================
 
   const [myEmail, setMyEmail] = useState("");
-
+  const [recentRecipients, setRecentRecipients] = useState([]);
   // =========================
   // Wallet Balance
   // =========================
@@ -70,7 +79,34 @@ export default function SendMoneyScreen({ navigation }) {
 
   const formValid =
     !!to && !Number.isNaN(amountNumber) && amountNumber > 0 && !exceedsBalance;
+  useEffect(() => {
+    const q = to.trim();
 
+    console.log("Searching for:", q);
+
+    if (q.length < 2) {
+      setSearchResults([]);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      try {
+        setSearching(true);
+
+        const results = await searchRecipients(q);
+
+        console.log("Results:", results);
+
+        setSearchResults(results);
+      } catch (e) {
+        console.log("Search error:", e);
+      } finally {
+        setSearching(false);
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [to]);
   // ==================================================
   // 🔒 SCREEN-LEVEL PIN ENFORCEMENT (AUTO REDIRECT)
   // ==================================================
@@ -114,14 +150,16 @@ export default function SendMoneyScreen({ navigation }) {
         try {
           setBalLoading(true);
           const res = await getWalletBalance();
-          const [walletRes, me] = await Promise.all([
+          const [walletRes, me, recent] = await Promise.all([
             getWalletBalance(),
             meApi(),
+            getRecentRecipients(),
           ]);
 
           if (mounted) {
             setBalance(Number(walletRes?.balance || 0));
             setMyEmail((me?.email || "").trim().toLowerCase());
+            setRecentRecipients(recent || []);
           }
         } catch {
           // silent
@@ -285,6 +323,199 @@ export default function SendMoneyScreen({ navigation }) {
           onChangeText={setTo}
           autoCapitalize="none"
         />
+        {searchResults.length > 0 && (
+          <View style={{ marginTop: 12, marginBottom: 16 }}>
+            <Text
+              style={{
+                fontSize: 14,
+                fontWeight: "700",
+                color: "#111827",
+                marginBottom: 10,
+              }}
+            >
+              Search Results
+            </Text>
+
+            {searchResults.map((r) => {
+              const displayName = r.name || r.handle || r.email;
+
+              const subtitle = r.handle ? `@${r.handle}` : r.email;
+
+              const initials = displayName
+                .split(" ")
+                .map((p) => p[0])
+                .join("")
+                .slice(0, 2)
+                .toUpperCase();
+
+              return (
+                <TouchableOpacity
+                  key={r.id}
+                  onPress={() => {
+                    setTo(r.handle ? `@${r.handle}` : r.email);
+
+                    setSearchResults([]);
+                  }}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    paddingVertical: 10,
+                  }}
+                >
+                  {r.photoUrl ? (
+                    <Image
+                      source={{ uri: r.photoUrl }}
+                      style={{
+                        width: 42,
+                        height: 42,
+                        borderRadius: 21,
+                        marginRight: 12,
+                      }}
+                    />
+                  ) : (
+                    <View
+                      style={{
+                        width: 42,
+                        height: 42,
+                        borderRadius: 21,
+                        backgroundColor: "#00C853",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        marginRight: 12,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: "#fff",
+                          fontWeight: "700",
+                        }}
+                      >
+                        {initials}
+                      </Text>
+                    </View>
+                  )}
+
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        fontSize: 15,
+                        fontWeight: "600",
+                      }}
+                    >
+                      {displayName}
+                    </Text>
+
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        color: "#6B7280",
+                      }}
+                    >
+                      {subtitle}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+
+        {recentRecipients.length > 0 && (
+          <View style={{ marginBottom: 16 }}>
+            <Text
+              style={{
+                fontSize: 14,
+                fontWeight: "700",
+                color: "#111827",
+                marginBottom: 10,
+              }}
+            >
+              Recent Recipients
+            </Text>
+
+            {recentRecipients.slice(0, 5).map((r) => {
+              const displayName = r.name || r.handle || r.email || "Unknown";
+
+              const subtitle = r.handle ? `@${r.handle}` : r.email;
+
+              const initials = displayName
+                .split(" ")
+                .map((p) => p[0])
+                .join("")
+                .slice(0, 2)
+                .toUpperCase();
+
+              return (
+                <TouchableOpacity
+                  key={r.email}
+                  onPress={() => setTo(r.handle ? `@${r.handle}` : r.email)}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    paddingVertical: 10,
+                  }}
+                >
+                  {/* Avatar */}
+                  {r.photoUrl ? (
+                    <Image
+                      source={{ uri: r.photoUrl }}
+                      style={{
+                        width: 42,
+                        height: 42,
+                        borderRadius: 21,
+                        marginRight: 12,
+                      }}
+                    />
+                  ) : (
+                    <View
+                      style={{
+                        width: 42,
+                        height: 42,
+                        borderRadius: 21,
+                        backgroundColor: "#00C853",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        marginRight: 12,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: "#fff",
+                          fontWeight: "700",
+                        }}
+                      >
+                        {initials}
+                      </Text>
+                    </View>
+                  )}
+
+                  {/* Name + Handle */}
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        fontSize: 15,
+                        fontWeight: "600",
+                        color: "#111827",
+                      }}
+                    >
+                      {displayName}
+                    </Text>
+
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        color: "#6B7280",
+                        marginTop: 2,
+                      }}
+                    >
+                      {subtitle}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
 
         <Text style={styles.label}>Amount (₦)</Text>
         <TextInput

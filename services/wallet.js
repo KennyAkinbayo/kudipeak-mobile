@@ -239,8 +239,8 @@ function normalizeTx(tx, myId) {
 
   const rawWithParties = {
     ...tx,
-    sender: { email: senderEmail, handle: senderHandle },
-    receiver: { email: receiverEmail, handle: receiverHandle },
+    sender: { ...tx.sender, email: senderEmail, handle: senderHandle },
+    receiver: { ...tx.receiver, email: receiverEmail, handle: receiverHandle },
   };
 
   return {
@@ -276,7 +276,7 @@ export async function getHistoryNormalized(page = 1) {
   const res = await api.get(`/api/wallet/history?page=${page}`);
   const list = res.data?.transactions ?? res.data ?? [];
 
-  console.log("HISTORY LIST:", list);
+  console.log("FIRST TX:", JSON.stringify(list[0], null, 2));
   //console.log("RAW TRANSACTIONS:", list);
 
   const normalized = list.map(function (tx) {

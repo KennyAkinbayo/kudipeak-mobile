@@ -6,6 +6,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Image,
   Modal,
   RefreshControl,
   StyleSheet,
@@ -84,6 +85,9 @@ export default function ActivityScreen() {
   const navigation = useNavigation();
 
   const [active, setActive] = useState("All");
+
+  // for filtering the activies in the activity screen
+  const [search, setSearch] = useState("");
 
   // transactions
   const [items, setItems] = useState([]);
@@ -283,14 +287,56 @@ export default function ActivityScreen() {
 
   // ====== TRANSACTIONS VIEW ======
   const filtered = useMemo(() => {
-    if (active === "All" || active === "Requests") return items;
-    if (active === "Sent") return items.filter((t) => t.direction === "sent");
-    if (active === "Received")
-      return items.filter((t) => t.direction === "received");
-    if (active === "Failed")
-      return items.filter((t) => String(t.status).toLowerCase() === "failed");
-    return items;
-  }, [active, items]);
+    let results = items;
+
+    if (active === "Sent") {
+      results = results.filter((t) => t.direction === "sent");
+    } else if (active === "Received") {
+      results = results.filter((t) => t.direction === "received");
+    } else if (active === "Failed") {
+      results = results.filter(
+        (t) => String(t.status).toLowerCase() === "failed",
+      );
+    }
+
+    if (search.trim()) {
+      const q = search.toLowerCase();
+
+      results = results.filter((t) => {
+        const name = String(t.name || "").toLowerCase();
+        const subtitle = String(t.subtitle || "").toLowerCase();
+
+        const senderHandle = String(t.raw?.sender?.handle || "").toLowerCase();
+
+        const receiverHandle = String(
+          t.raw?.receiver?.handle || "",
+        ).toLowerCase();
+
+        const senderEmail = String(t.raw?.sender?.email || "").toLowerCase();
+
+        const receiverEmail = String(
+          t.raw?.receiver?.email || "",
+        ).toLowerCase();
+
+        const amount = String(Math.abs(t.amountSigned || 0));
+
+        const type = String(t.raw?.type || t.type || "").toLowerCase();
+
+        return (
+          name.includes(q) ||
+          subtitle.includes(q) ||
+          senderHandle.includes(q) ||
+          receiverHandle.includes(q) ||
+          senderEmail.includes(q) ||
+          receiverEmail.includes(q) ||
+          amount.includes(q) ||
+          type.includes(q)
+        );
+      });
+    }
+
+    return results;
+  }, [active, items, search]);
 
   const dataWithHeaders = useMemo(() => {
     const out = [];
@@ -342,6 +388,7 @@ export default function ActivityScreen() {
 
   // -------- RENDER TX ROW ----------
   const renderTxItem = ({ item }) => {
+    console.log("TRANSFER USER:", JSON.stringify(item.raw?.receiver, null, 2));
     if (item.__header) {
       return (
         <View style={styles.sectionHeaderWrap}>
@@ -366,31 +413,51 @@ export default function ActivityScreen() {
     let subtitle = item.subtitle;
 
     if (rawType === "FUND") {
-      title = "Wallet Funded";
+      title = "Add money";
       subtitle = item.raw?.description || `Cash added · ${time}`;
     } else if (rawType === "WITHDRAW") {
       title = "Withdrawal";
       subtitle = item.raw?.description || `Cash out · ${time}`;
     } else if (rawType === "TRANSFER") {
+      const senderName = [
+        item.raw?.sender?.firstName,
+        item.raw?.sender?.lastName,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .trim();
+
       const senderLabel =
-        item.raw?.sender?.handle || item.raw?.sender?.email || "Unknown sender";
+        senderName ||
+        item.raw?.sender?.handle ||
+        item.raw?.sender?.email ||
+        "Unknown sender";
+
+      const receiverName = [
+        item.raw?.receiver?.firstName,
+        item.raw?.receiver?.lastName,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .trim();
 
       const receiverLabel =
+        receiverName ||
         item.raw?.receiver?.handle ||
         item.raw?.receiver?.email ||
-        "Unknown recipient";
+        "Unknown Recepient";
 
       if (item.direction === "sent") {
-        title = "You sent money";
+        title = "Payment sent";
         subtitle = `To ${receiverLabel}`;
       } else {
-        title = "You received money";
+        title = "Payment received";
         subtitle = `From ${senderLabel}`;
       }
     } else {
       title =
         item.name ||
-        (item.direction === "sent" ? "You sent money" : "You received money");
+        (item.direction === "sent" ? "Payment sent" : "Payment received");
       subtitle =
         item.subtitle ||
         `${item.direction === "sent" ? "Sent" : "Received"} · ${time}`;
@@ -400,6 +467,8 @@ export default function ActivityScreen() {
     let avatarColor = "#111827";
     let avatarText = initials(title);
 
+    let avatarUrl = null;
+
     if (rawType === "FUND" || rawType === "WITHDRAW") {
       avatarBg = "#00C244";
       avatarColor = "#FFFFFF";
@@ -407,9 +476,23 @@ export default function ActivityScreen() {
     } else if (rawType === "TRANSFER") {
       const senderLabel =
         item.raw?.sender?.handle || item.raw?.sender?.email || "";
+      const receiverName = [
+        item.raw?.receiver?.firstName,
+        item.raw?.receiver?.lastName,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .trim();
+
       const receiverLabel =
-        item.raw?.receiver?.handle || item.raw?.receiver?.email || "";
+        receiverName ||
+        item.raw?.receiver?.handle ||
+        item.raw?.receiver?.email ||
+        "";
       const isSent = item.direction === "sent";
+      avatarUrl = isSent
+        ? item.raw?.receiver?.photoUrl
+        : item.raw?.sender?.photoUrl;
       const otherLabel = isSent ? receiverLabel : senderLabel;
 
       const firstChar = String(otherLabel || "")
@@ -430,11 +513,15 @@ export default function ActivityScreen() {
       <TouchableOpacity onPress={handlePress} activeOpacity={0.85}>
         <View style={styles.rowCard}>
           <View style={styles.rowLeft}>
-            <View style={[styles.avatar, { backgroundColor: avatarBg }]}>
-              <Text style={[styles.avatarText, { color: avatarColor }]}>
-                {avatarText}
-              </Text>
-            </View>
+            {avatarUrl ? (
+              <Image source={{ uri: avatarUrl }} style={styles.avatar} />
+            ) : (
+              <View style={[styles.avatar, { backgroundColor: avatarBg }]}>
+                <Text style={[styles.avatarText, { color: avatarColor }]}>
+                  {avatarText}
+                </Text>
+              </View>
+            )}
             <View>
               <Text style={styles.name}>{title}</Text>
               <Text style={styles.subtitle}>{subtitle}</Text>
@@ -457,7 +544,12 @@ export default function ActivityScreen() {
                     style={{ marginRight: 6 }}
                   />
                 ))}
-              <Text style={[styles.amount, { color: amountColor }]}>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                style={[styles.amount, { color: amountColor }]}
+              >
                 {failed ? "—" : positive ? "+" : "−"}₦
                 {Math.abs(item.amountSigned).toLocaleString()}
               </Text>
@@ -508,6 +600,7 @@ export default function ActivityScreen() {
 
   // -------- RENDER REQUEST ROW ----------
   const renderRequestItem = ({ item }) => {
+    console.log("REQUEST ITEM:", JSON.stringify(item, null, 2));
     const dir = item.__dir;
     const status = String(item.status || "").toUpperCase();
     const isPending = status === "PENDING";
@@ -516,6 +609,7 @@ export default function ActivityScreen() {
     const counterparty = isIncoming ? item.fromUser : item.toUser;
     const counterpartyName = fullNameFromUser(counterparty);
     const firstChar = counterpartyName.trim().charAt(0).toUpperCase() || "T";
+    const requestAvatarUrl = counterparty?.photoUrl || null;
 
     const amountText = formatNaira(item.amount);
     const when = new Date(item.createdAt || item.created_at).toLocaleString(
@@ -535,7 +629,7 @@ export default function ActivityScreen() {
       title = counterpartyName;
       subtitle = `requested ${amountText}`;
     } else {
-      title = `You requested ${amountText}`;
+      title = `Fund request`;
       subtitle = `From ${counterpartyName}`;
     }
 
@@ -560,11 +654,15 @@ export default function ActivityScreen() {
     return (
       <View style={styles.rowCard}>
         <View style={styles.rowLeft}>
-          <View style={[styles.avatar, { backgroundColor: "#E5E7EB" }]}>
-            <Text style={[styles.avatarText, { color: "#111827" }]}>
-              {firstChar}
-            </Text>
-          </View>
+          {requestAvatarUrl ? (
+            <Image source={{ uri: requestAvatarUrl }} style={styles.avatar} />
+          ) : (
+            <View style={[styles.avatar, { backgroundColor: "#E5E7EB" }]}>
+              <Text style={[styles.avatarText, { color: "#111827" }]}>
+                {firstChar}
+              </Text>
+            </View>
+          )}
           <View>
             <Text style={styles.name}>{title}</Text>
             <Text style={styles.subtitle}>{subtitle}</Text>
@@ -661,7 +759,20 @@ export default function ActivityScreen() {
             </Text>
           </View>
         )}
-
+        <TextInput
+          placeholder="Search activity..."
+          value={search}
+          onChangeText={setSearch}
+          style={{
+            borderWidth: 1,
+            borderColor: "#E5E7EB",
+            borderRadius: 12,
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+            marginBottom: 12,
+            backgroundColor: "#FFFFFF",
+          }}
+        />
         <View style={styles.chipsRow}>
           {FILTERS.map((f) => {
             const isReqChip = f === "Requests";
@@ -889,7 +1000,12 @@ const styles = StyleSheet.create({
     borderColor: "#E5E7EB",
     marginBottom: 14,
   },
-  rowLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
+  rowLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    flex: 1,
+  },
 
   name: { color: "#111827", fontSize: 15, fontWeight: "700" },
   subtitle: { color: "#6B7280", fontSize: 12, marginTop: 2 },
@@ -906,7 +1022,12 @@ const styles = StyleSheet.create({
   },
   avatarText: { fontWeight: "800" },
 
-  rowRight: { alignItems: "flex-end", justifyContent: "center", gap: 4 },
+  rowRight: {
+    alignItems: "flex-end",
+    justifyContent: "center",
+    gap: 4,
+    minWidth: 120,
+  },
   time: { fontSize: 11, color: "#9CA3AF" },
 
   requestRight: { alignItems: "flex-end", justifyContent: "center", gap: 6 },

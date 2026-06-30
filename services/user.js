@@ -77,3 +77,20 @@ export async function updateHandle(handle) {
   const res = await api.patch("/api/user/handle", { handle: clean });
   return res.data;
 }
+
+/**
+ * 🔹 Recent recipients
+ * GET /api/user/recipients/recent
+ */
+export async function getRecentRecipients() {
+  const res = await api.get("/api/user/recipients/recent");
+  return res.data?.recent || [];
+}
+
+export async function searchRecipients(query) {
+  const res = await api.get("/api/user/search", {
+    params: { q: query },
+  });
+
+  return res.data?.results || [];
+}
