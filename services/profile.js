@@ -31,3 +31,12 @@ export async function uploadProfilePhoto(uri) {
 
   return res.data; // { message, photoUrl }
 }
+export async function getIdentity() {
+  const res = await api.get("/api/user/me");
+  return res.data;
+}
+
+export async function updateIdentity(data) {
+  const res = await api.patch("/api/user/identity", data);
+  return res.data;
+}

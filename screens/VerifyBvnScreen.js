@@ -1,0 +1,163 @@
+import { useEffect, useState } from "react";
+import {
+    Alert,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
+} from "react-native";
+import { getIdentity, updateIdentity } from "../services/profile";
+import { useTheme } from "../theme/themeContext";
+
+export default function VerifyBvnScreen({ navigation }) {
+  const { colors } = useTheme();
+  const c = colors;
+
+  const [bvn, setBvn] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    loadIdentity();
+  }, []);
+
+  async function loadIdentity() {
+    try {
+      const data = await getIdentity();
+      setBvn(data.bvn || "");
+    } catch (e) {
+      console.log(e);
+    }
+  }
+
+  async function save() {
+    if (bvn.length !== 11) {
+      Alert.alert(
+        "Invalid BVN",
+        "BVN must contain exactly 11 digits."
+      );
+      return;
+    }
+
+    try {
+      setSaving(true);
+
+      await updateIdentity({
+        bvn,
+      });
+
+      Alert.alert(
+        "Success",
+        "BVN saved successfully.",
+        [
+          {
+            text: "OK",
+            onPress: () => navigation.goBack(),
+          },
+        ]
+      );
+    } catch (e) {
+      Alert.alert(
+        "Error",
+        "Unable to save BVN."
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: c.background,
+        padding: 20,
+      }}
+    >
+      <Text
+        style={[
+          styles.title,
+          {
+            color: c.text,
+          },
+        ]}
+      >
+        Verify BVN
+      </Text>
+
+      <Text
+        style={[
+          styles.label,
+          {
+            color: c.mutedText,
+          },
+        ]}
+      >
+        Bank Verification Number
+      </Text>
+
+      <TextInput
+        keyboardType="numeric"
+        maxLength={11}
+        value={bvn}
+        onChangeText={setBvn}
+        style={[
+          styles.input,
+          {
+            borderColor: c.cardBorder,
+            color: c.text,
+            backgroundColor: c.card,
+          },
+        ]}
+      />
+
+      <TouchableOpacity
+        onPress={save}
+        disabled={saving}
+        style={[
+          styles.button,
+          {
+            backgroundColor: c.accent,
+          },
+        ]}
+      >
+        <Text style={styles.buttonText}>
+          {saving ? "Saving..." : "Save BVN"}
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  title: {
+    fontSize: 28,
+    fontWeight: "700",
+    marginBottom: 24,
+  },
+
+  label: {
+    marginBottom: 8,
+    fontSize: 15,
+  },
+
+  input: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 20,
+  },
+
+  button: {
+    padding: 16,
+    borderRadius: 12,
+    alignItems: "center",
+    marginTop: 10,
+  },
+
+  buttonText: {
+    color: "#fff",
+    fontWeight: "700",
+    fontSize: 16,
+  },
+});

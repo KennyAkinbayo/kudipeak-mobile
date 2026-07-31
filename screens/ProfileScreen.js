@@ -124,6 +124,9 @@ export default function ProfileScreen({ navigation }) {
       case "personal":
         navigation.navigate("ProfileDetails");
         return;
+      case "verification":
+        navigation.navigate("Verification");
+        return;
       case "banks":
         navigation.navigate("LinkedBanks");
         return;
@@ -158,6 +161,7 @@ export default function ProfileScreen({ navigation }) {
 
   const rows = [
     { key: "personal", label: "Personal Info", icon: "person-outline" },
+    { key: "verification", label: "Identity Verification", icon: "shield-outline"},
     { key: "banks", label: "Linked Banks", icon: "business-outline" },
     { key: "limits", label: "Limits", icon: "scale-outline" },
     { key: "security", label: "Security", icon: "shield-checkmark-outline" },

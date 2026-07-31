@@ -1,12 +1,10 @@
 {
   "expo": {
     "name": "Kudipeak",
-    "slug": "Kudipeak",
-    "entryPoint": "./index.js",
+    "slug": "kudipeak",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "Kudipeak",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
@@ -24,7 +22,6 @@
       "package": "com.kudipeak.app"
     },
     "web": {
-      "output": "static",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
@@ -41,15 +38,13 @@
         }
       ],
       "expo-secure-store",
-      "expo-router",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-asset"
     ],
     "experiments": {
-      "typedRoutes": true,
       "reactCompiler": true
     },
     "extra": {
-      "router": {},
       "eas": {
         "projectId": "95695a83-72fa-4b7f-b6a7-aa5df0c60aa0"
       }

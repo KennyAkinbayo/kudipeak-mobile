@@ -36,6 +36,10 @@ import SendMoneyScreen from "../screens/SendMoneyScreen";
 import StatementViewerScreen from "../screens/StatementViewerScreen";
 import TermsOfServiceScreen from "../screens/TermsOfServiceScreen";
 import TransactionDetailScreen from "../screens/TransactionDetailScreen";
+import VerificationScreen from "../screens/VerificationScreen";
+import VerifyBvnScreen from "../screens/VerifyBvnScreen";
+import VerifyNinScreen from "../screens/VerifyNinScreen";
+import VerifyPhoneScreen from "../screens/VerifyPhoneScreen";
 import WithdrawScreen from "../screens/WithdrawScreen";
 import YourDevicesScreen from "../screens/YourDevicesScreen";
 
@@ -243,6 +247,31 @@ export default function RootNavigator() {
         name="ResetPassword"
         component={ResetPasswordScreen}
         options={{ headerShown: true, title: "Reset Password" }}
+      />
+      <Stack.Screen
+        name="Verification"
+        component={VerificationScreen}
+        options={{
+          headerShown: false,
+        }}
+      />
+      <Stack.Screen
+  name="VerifyPhone"
+  component={VerifyPhoneScreen}
+  options={{
+    title: "Verify Phone",
+  }}
+/>
+<Stack.Screen
+  name="VerifyBvn"
+  component={VerifyBvnScreen}
+  options={{
+    title: "Verify BVN",
+  }}
+/>
+      <Stack.Screen
+        name="VerifyNin"
+        component={VerifyNinScreen}
       />
     </Stack.Navigator>
   );
