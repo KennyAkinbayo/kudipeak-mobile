@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import {
-    Alert,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  Alert,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { getIdentity, updateIdentity } from "../services/profile";
 import { useTheme } from "../theme/themeContext";
@@ -34,20 +34,38 @@ export default function VerifyPhoneScreen({ navigation }) {
   }
 
   async function save() {
-    if (!phoneNumber.trim()) {
-      Alert.alert(
-        "Phone Number",
-        "Please enter your phone number."
-      );
-      return;
-    }
+    const digits = phoneNumber.replace(/\D/g, "");
+
+if (!digits) {
+  Alert.alert(
+    "Phone Number",
+    "Please enter your phone number."
+  );
+  return;
+}
+
+if (countryCode === "+234" && digits.length !== 10) {
+  Alert.alert(
+    "Invalid Phone Number",
+    "A Nigerian phone number must contain exactly 10 digits after +234."
+  );
+  return;
+}
+
+if (countryCode === "+1" && digits.length !== 10) {
+  Alert.alert(
+    "Invalid Phone Number",
+    "A US phone number must contain exactly 10 digits."
+  );
+  return;
+}
 
     try {
       setSaving(true);
 
       await updateIdentity({
         countryCode,
-        phoneNumber,
+        phoneNumber: digits,
       });
 
       Alert.alert(

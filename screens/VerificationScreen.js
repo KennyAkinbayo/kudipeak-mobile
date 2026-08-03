@@ -2,12 +2,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import { useCallback, useState } from "react";
 import {
-    ActivityIndicator,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -64,17 +64,17 @@ export default function VerificationScreen({ navigation }) {
         </Text>
       </View>
 
-      {screen ? (
-        <Text style={styles.verify}>
-          {verified ? "View" : "Verify"}
-        </Text>
-      ) : (
-        <Ionicons
-          name="checkmark-circle"
-          size={22}
-          color="green"
-        />
-      )}
+    {verified ? (
+  <Ionicons
+    name="checkmark-circle"
+    size={22}
+    color="#008751"
+  />
+) : screen ? (
+  <Text style={styles.verify}>
+    Verify
+  </Text>
+) : null}
     </TouchableOpacity>
   );
 
