@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import CountryPicker from "react-native-country-picker-modal";
 import { getIdentity, updateIdentity } from "../services/profile";
 import { useTheme } from "../theme/themeContext";
 
@@ -14,7 +15,11 @@ export default function VerifyPhoneScreen({ navigation }) {
   const { colors } = useTheme();
   const c = colors;
 
-  const [countryCode, setCountryCode] = useState("+234");
+  const [countryCode, setCountryCode] = useState("NG");
+const [callingCode, setCallingCode] = useState("234");
+const [countryPickerVisible, setCountryPickerVisible] = useState(false);
+
+
   const [phoneNumber, setPhoneNumber] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -26,7 +31,25 @@ export default function VerifyPhoneScreen({ navigation }) {
     try {
       const data = await getIdentity();
 
-      setCountryCode(data.countryCode || "+234");
+    if (data.countryCode) {
+  const code = data.countryCode.replace("+", "");
+
+  setCallingCode(code);
+
+  switch (code) {
+    case "234":
+      setCountryCode("NG");
+      break;
+    case "1":
+      setCountryCode("US");
+      break;
+    case "44":
+      setCountryCode("GB");
+      break;
+    default:
+      setCountryCode("NG");
+  }
+}
       setPhoneNumber(data.phoneNumber || "");
     } catch (e) {
       console.log(e);
@@ -44,7 +67,7 @@ if (!digits) {
   return;
 }
 
-if (countryCode === "+234" && digits.length !== 10) {
+if (callingCode  === "+234" && digits.length !== 10) {
   Alert.alert(
     "Invalid Phone Number",
     "A Nigerian phone number must contain exactly 10 digits after +234."
@@ -52,7 +75,7 @@ if (countryCode === "+234" && digits.length !== 10) {
   return;
 }
 
-if (countryCode === "+1" && digits.length !== 10) {
+if (callingCode  === "+1" && digits.length !== 10) {
   Alert.alert(
     "Invalid Phone Number",
     "A US phone number must contain exactly 10 digits."
@@ -64,7 +87,7 @@ if (countryCode === "+1" && digits.length !== 10) {
       setSaving(true);
 
       await updateIdentity({
-        countryCode,
+        countryCode: `+${callingCode}`,
         phoneNumber: digits,
       });
 
@@ -107,30 +130,51 @@ if (countryCode === "+1" && digits.length !== 10) {
         Verify Phone
       </Text>
 
-      <Text
-        style={[
-          styles.label,
-          {
-            color: c.mutedText,
-          },
-        ]}
-      >
-        Country Code
-      </Text>
+     <Text
+  style={[
+    styles.label,
+    {
+      color: c.mutedText,
+    },
+  ]}
+>
+  Country
+</Text>
 
-      <TextInput
-        value={countryCode}
-        onChangeText={setCountryCode}
-        autoCapitalize="none"
-        style={[
-          styles.input,
-          {
-            borderColor: c.cardBorder,
-            color: c.text,
-            backgroundColor: c.card,
-          },
-        ]}
-      />
+<View
+  style={[
+    styles.input,
+    {
+      borderColor: c.cardBorder,
+      backgroundColor: c.card,
+      justifyContent: "center",
+    },
+  ]}
+>
+  <CountryPicker
+    countryCode={countryCode}
+    withFilter
+    withFlag
+    withCallingCode
+    withEmoji
+    onSelect={(country) => {
+      setCountryCode(country.cca2);
+
+      if (country.callingCode?.length) {
+        setCallingCode(country.callingCode[0]);
+      }
+    }}
+  />
+
+  <Text
+    style={{
+      color: c.text,
+      marginTop: 8,
+    }}
+  >
+    +{callingCode}
+  </Text>
+</View>
 
       <Text
         style={[
