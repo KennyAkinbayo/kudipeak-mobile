@@ -27,34 +27,27 @@ const [countryPickerVisible, setCountryPickerVisible] = useState(false);
     loadIdentity();
   }, []);
 
-  async function loadIdentity() {
-    try {
-      const data = await getIdentity();
+ async function loadIdentity() {
+  try {
+    const data = await getIdentity();
 
-    if (data.countryCode) {
-  const code = data.countryCode.replace("+", "");
+    const savedCallingCode = (data.countryCode || "+234").replace("+", "");
 
-  setCallingCode(code);
+    setCallingCode(savedCallingCode);
 
-  switch (code) {
-    case "234":
+    if (savedCallingCode === "234") {
       setCountryCode("NG");
-      break;
-    case "1":
+    } else if (savedCallingCode === "1") {
       setCountryCode("US");
-      break;
-    case "44":
+    } else if (savedCallingCode === "44") {
       setCountryCode("GB");
-      break;
-    default:
-      setCountryCode("NG");
+    }
+
+    setPhoneNumber(data.phoneNumber || "");
+  } catch (e) {
+    console.log("Failed to load identity:", e);
   }
 }
-      setPhoneNumber(data.phoneNumber || "");
-    } catch (e) {
-      console.log(e);
-    }
-  }
 
   async function save() {
     const digits = phoneNumber.replace(/\D/g, "");
