@@ -60,7 +60,7 @@ if (!digits) {
   return;
 }
 
-if (callingCode  === "+234" && digits.length !== 10) {
+if (callingCode === "234" && digits.length !== 10) {
   Alert.alert(
     "Invalid Phone Number",
     "A Nigerian phone number must contain exactly 10 digits after +234."
@@ -68,7 +68,7 @@ if (callingCode  === "+234" && digits.length !== 10) {
   return;
 }
 
-if (callingCode  === "+1" && digits.length !== 10) {
+if (callingCode === "1" && digits.length !== 10) {
   Alert.alert(
     "Invalid Phone Number",
     "A US phone number must contain exactly 10 digits."

@@ -9,11 +9,12 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  View,
+  View
 } from "react-native";
 
 import { getPinStatus, verifyPin } from "../services/security";
@@ -311,7 +312,12 @@ export default function SendMoneyScreen({ navigation }) {
       style={{ flex: 1 }}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <View style={styles.container}>
+      <ScrollView
+  style={styles.container}
+  contentContainerStyle={styles.scrollContent}
+  keyboardShouldPersistTaps="handled"
+  showsVerticalScrollIndicator={false}
+>
         <Text style={styles.title}>Send Money</Text>
 
         <Text style={styles.label}>Recipient</Text>
@@ -633,8 +639,13 @@ export default function SendMoneyScreen({ navigation }) {
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={[styles.modalBtn, styles.modalConfirm]}
+                  style={[
+                    styles.modalBtn,
+                    styles.modalConfirm,
+                    (confirming || !!err) && { opacity: 0.4 },
+                  ]}
                   onPress={confirmSend}
+                  disabled={confirming || !!err}
                 >
                   {confirming ? (
                     <ActivityIndicator color="#000" />
@@ -811,7 +822,7 @@ export default function SendMoneyScreen({ navigation }) {
             </View>
           </View>
         </Modal>
-      </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -821,6 +832,9 @@ export default function SendMoneyScreen({ navigation }) {
 // ==================================================
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#FFFFFF", padding: 20 },
+  scrollContent: {
+  paddingBottom: 40,
+},
   title: {
     fontSize: 20,
     fontWeight: "800",
