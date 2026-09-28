@@ -276,14 +276,15 @@ export default function AddCashScreen({ navigation }) {
         DeviceEventEmitter.emit("tx:updated");
       }, 300);
     } catch (e) {
-      const message =
-        e?.response?.data?.message ||
-        e?.message ||
-        "Something went wrong while adding cash. Please try again.";
+  const message =
+    e?.response?.data?.message ||
+    e?.response?.data?.error ||
+    e?.message ||
+    "Something went wrong while adding cash. Please try again.";
 
-      Alert.alert("Add Cash Failed", message);
+  Alert.alert("Add Cash Failed", message);
 
-      setPin("");
+  setPin("");
     } finally {
       setLoading(false);
     }

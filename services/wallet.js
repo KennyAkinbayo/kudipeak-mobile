@@ -16,8 +16,14 @@ export async function getWalletBalance() {
  * body: { amount:number, note?:string }
  * returns: { message, newBalance? }
  */
-export async function fundWallet({ amount, note }) {
-  const res = await api.post("/api/wallet/fund", { amount, note });
+export async function fundWallet({ amount, note, pin, bankId }) {
+  const res = await api.post("/api/wallet/fund", {
+    amount,
+    note,
+    pin,
+    bankId,
+  });
+
   return res.data;
 }
 
