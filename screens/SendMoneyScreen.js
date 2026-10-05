@@ -280,8 +280,8 @@ export default function SendMoneyScreen({ navigation }) {
 
       const text = /insufficient/i.test(raw)
         ? "Insufficient balance."
-        : /recipient|user.*not.*found|not\s*found/i.test(raw)
-          ? "Recipient not found."
+        : /recipient.*not.*found|user.*not.*found|not\s*found/i.test(raw)
+  ? "Recipient not found."
           : /pin/i.test(raw) && /required/i.test(raw)
             ? pin
               ? "Incorrect PIN. Please try again."
