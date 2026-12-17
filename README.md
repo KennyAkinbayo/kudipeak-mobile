@@ -1,72 +1,114 @@
-# KudiPeak Mobile App (React Native)
+# KudiPeak Mobile
 
-KudiPeak Mobile is the cross-platform mobile client for the KudiPeak fintech wallet platform.
-It is built with React Native and Expo, and designed to support secure, fast, and intuitive
-wallet operations including transfers, requests, linked banks, and user profile management.
+**Mobile-first fintech wallet application built with React Native and Expo.**
 
-The application communicates with the KudiPeak Backend API and shares core domain logic
-and UI patterns with the KudiPeak Web client.
+KudiPeak is a Cash App-inspired digital wallet platform designed to provide a simple, secure, and intuitive mobile experience for sending, requesting, adding, and cashing out money.
+
+The mobile application is the primary focus of the KudiPeak product and communicates with a privately maintained Node.js/Express backend through REST APIs.
+
+> **Note:** The backend repository is intentionally private. This repository contains the React Native mobile client.
 
 ---
 
-## 🚀 Features
+## 🚀 Core Features
 
-### 🔐 Authentication & User Session
+### 🔐 Authentication & Security
 
-- User registration, login, and logout
-- JWT-based authentication via Axios
-- Protected routes and session persistence
-- PIN-based verification for sensitive actions
+- User registration and login
+- Email OTP verification
+- Password reset and recovery flows
+- JWT-based authenticated sessions
+- Protected application routes
+- Transaction PIN verification for sensitive financial actions
+- Session persistence and logout
+- Validation and user-friendly error handling
 
-### 🏦 Wallet & Transactions
+### 💰 Wallet & Money Movement
 
 - Wallet balance overview
-- Send and request money
-- Transaction history with filtering
-- Recent recipients handling
+- Send money
+- Request money
+- Add money
+- Cash out
+- PIN-protected financial transactions
+- Configurable transaction limits
+- Recent recipients
+- Transaction confirmation and feedback flows
 
-### 📱 Navigation & UI
+### 📊 Transactions
 
-- Modern, mobile-first UI built with React Native
-- Stack and tab navigation using React Navigation
-- Core screens including:
-  - Dashboard
-  - Profile
-  - Linked Banks
-  - Settings
-  - Notifications
-  - Devices
-  - Appearance
-  - Support / Help
+- Transaction history
+- Transaction filtering
+- Individual transaction details
+- Transfer status and activity tracking
 
-### 👤 Profile & Security
+### 🏦 Bank Accounts
+
+- Linked bank account management
+- Bank-related funding workflows
+- Cash-out flows
+- Payment processing through backend services and Paystack integration
+
+### 👤 Profile & Account Management
 
 - User profile management
-- Cashtag / handle configuration
-- Linked devices screen
+- Profile photo support
+- Cashtag / unique handle configuration
+- Account and security settings
+- Linked devices
 - Notification preferences
-- Light / dark mode UI support
 
-### 💳 Linked Banks
+### 🔔 Notifications & Preferences
 
-- Linked bank accounts management
-- Cash-out and wallet funding UI flows
-- Architecture ready for Paystack / Flutterwave integration
+- In-app notification experience
+- Notification settings
+- Appearance settings
+- Light and dark mode support
+- Help and support screens
 
 ---
 
-## 🏗️ Tech Stack
+## 🛠️ Technology Stack
 
-| Area        | Technology                                    |
-| ----------- | --------------------------------------------- |
-| Framework   | React Native                                  |
-| Platform    | Android / iOS                                 |
-| Navigation  | React Navigation                              |
-| HTTP Client | Axios                                         |
-| Animations  | React Native Reanimated / default transitions |
-| Icons       | Ionicons / React Native Vector Icons          |
-| State       | React Hooks / local state                     |
-| API Layer   | Modular service-based API abstraction         |
+| Area | Technology |
+| --- | --- |
+| Mobile Framework | React Native |
+| Development Platform | Expo |
+| Language | JavaScript |
+| Navigation | React Navigation |
+| HTTP Client | Axios |
+| State & UI Logic | React Hooks |
+| Animations | React Native Reanimated |
+| Icons | Ionicons / React Native Vector Icons |
+| API Architecture | Modular service-based REST API integration |
+| Backend | Node.js / Express — private repository |
+| Database | PostgreSQL / Prisma — backend |
+| Payments | Paystack — backend integration |
+| Email / OTP | SendGrid — backend integration |
+| Media | Cloudinary |
+
+---
+
+## 🏗️ Architecture
+
+KudiPeak uses a mobile-client/API architecture.
+
+```text
+React Native / Expo Mobile App
+          │
+          │ HTTPS / REST APIs
+          ▼
+Node.js / Express Backend
+          │
+          ├── PostgreSQL / Prisma
+          ├── Authentication & JWT
+          ├── Transaction PIN validation
+          ├── Paystack
+          ├── SendGrid
+          └── Cloudinary
+```
+
+The mobile application handles presentation, navigation, user interaction, validation, and API communication while sensitive financial and authentication logic remains on the private backend.
 
 ---
 
@@ -76,6 +118,7 @@ and UI patterns with the KudiPeak Web client.
 kudipeak-mobile/
 │
 ├── App.js
+│
 ├── navigation/
 │   └── RootNavigator.js
 │
@@ -97,10 +140,101 @@ kudipeak-mobile/
 │   └── ...
 │
 ├── services/
-│   └── notifications.js
 │
 ├── theme/
+│
 ├── assets/
+│
 ├── .env.example
+│
 └── README.md
 ```
+
+---
+
+## ▶️ Getting Started
+
+```bash
+git clone https://github.com/KennyAkinbayo/kudipeak-mobile.git
+cd kudipeak-mobile
+npm install
+cp .env.example .env
+npx expo start
+```
+
+> Full functionality requires the private backend API.
+
+---
+
+<!-- Add screenshots to a "screenshots" folder, then remove this comment wrapper.
+## 📸 Screenshots
+
+<p>
+  <img src="screenshots/login.png" width="200" alt="Login screen">
+  <img src="screenshots/dashboard.png" width="200" alt="Dashboard">
+  <img src="screenshots/send-money.png" width="200" alt="Send money">
+  <img src="screenshots/history.png" width="200" alt="Transaction history">
+</p>
+-->
+
+## 🔒 Security Approach
+
+KudiPeak is being developed with financial-application security in mind.
+
+Current protections include:
+
+- JWT-based authentication
+- Email OTP verification
+- Transaction PIN authorization
+- Protected application flows
+- Backend request validation
+- Transaction limits
+- Password hashing and secure authentication handling on the backend
+- Sensitive configuration stored outside the source repository
+
+Additional security and production-hardening work continues as the application moves toward release.
+
+---
+
+## 📱 Product Direction
+
+KudiPeak is being developed **mobile first**.
+
+The React Native application is the primary product experience. The goal is to complete and stabilize the mobile wallet before expanding the KudiPeak web application.
+
+The user experience takes inspiration from modern peer-to-peer payment applications such as Cash App while being designed for KudiPeak's own wallet and banking workflows.
+
+---
+
+## 🧑🏾‍💻 My Role
+
+I designed and developed KudiPeak end-to-end, including:
+
+- Product and UX decisions
+- React Native mobile development
+- Application architecture
+- Navigation and reusable UI components
+- REST API design and integration
+- Node.js / Express backend development
+- PostgreSQL / Prisma data modeling
+- Authentication and security workflows
+- Payment and third-party service integrations
+- Testing, debugging, deployment, and ongoing product development
+
+---
+
+## 🚧 Development Status
+
+KudiPeak is currently under active development.
+
+Major wallet, authentication, transaction, profile, security, and account-management workflows have been implemented, with current work focused on completing, testing, and hardening the mobile experience.
+
+---
+
+## 🌐 Project
+
+**KudiPeak:** https://kudipeak.app
+
+**Developer:** Kehinde Akinola  
+**GitHub:** https://github.com/KennyAkinbayo  
+**LinkedIn:** https://www.linkedin.com/in/kehindeakinola
