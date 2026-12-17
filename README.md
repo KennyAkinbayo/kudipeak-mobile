@@ -2,7 +2,7 @@
 
 **Mobile-first fintech wallet application built with React Native and Expo.**
 
-KudiPeak is a Cash App-inspired digital wallet platform designed to provide a simple, secure, and intuitive mobile experience for sending, requesting, adding, and cashing out money.
+KudiPeak is a digital wallet platform designed to provide a simple, secure, and intuitive mobile experience for sending, requesting, adding, and cashing out money.
 
 The mobile application is the primary focus of the KudiPeak product and communicates with a privately maintained Node.js/Express backend through REST APIs.
 
